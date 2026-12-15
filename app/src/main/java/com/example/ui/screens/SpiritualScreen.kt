@@ -66,6 +66,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
@@ -77,6 +78,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -181,40 +183,76 @@ fun SpiritualScreen(
                 PrimaryScrollableTabRow(
                     selectedTabIndex = selectedSubTab,
                     containerColor = Color.Transparent,
-                    edgePadding = 0.dp
+                    edgePadding = 0.dp,
+                    modifier = Modifier.clipToBounds()
                 ) {
                     Tab(
                         selected = selectedSubTab == 0,
                         onClick = { selectedSubTab = 0 },
-                        text = { Text(strings.adhkarTitle) },
+                        text = {
+                            Text(
+                                text = strings.adhkarTitle,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        },
                         icon = { Icon(Icons.Filled.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp)) },
                         modifier = Modifier.testTag("spiritual_tab_adhkar")
                     )
                     Tab(
                         selected = selectedSubTab == 1,
                         onClick = { selectedSubTab = 1 },
-                        text = { Text(strings.tasbihTitle) },
+                        text = {
+                            Text(
+                                text = strings.tasbihTitle,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        },
                         icon = { Icon(Icons.Filled.Fingerprint, contentDescription = null, modifier = Modifier.size(18.dp)) },
                         modifier = Modifier.testTag("spiritual_tab_tasbih")
                     )
                     Tab(
                         selected = selectedSubTab == 2,
                         onClick = { selectedSubTab = 2 },
-                        text = { Text(strings.ruqyahTitle) },
+                        text = {
+                            Text(
+                                text = strings.ruqyahTitle,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        },
                         icon = { Icon(Icons.Filled.Healing, contentDescription = null, modifier = Modifier.size(18.dp)) },
                         modifier = Modifier.testTag("spiritual_tab_ruqyah")
                     )
                     Tab(
                         selected = selectedSubTab == 3,
                         onClick = { selectedSubTab = 3 },
-                        text = { Text(strings.names99Title) },
+                        text = {
+                            Text(
+                                text = strings.names99Title,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        },
                         icon = { Icon(Icons.Filled.Stars, contentDescription = null, modifier = Modifier.size(18.dp)) },
                         modifier = Modifier.testTag("spiritual_tab_names99")
                     )
                     Tab(
                         selected = selectedSubTab == 4,
                         onClick = { selectedSubTab = 4 },
-                        text = { Text(strings.prophetsTitle) },
+                        text = {
+                            Text(
+                                text = strings.prophetsTitle,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        },
                         icon = { Icon(Icons.AutoMirrored.Filled.MenuBook, contentDescription = null, modifier = Modifier.size(18.dp)) },
                         modifier = Modifier.testTag("spiritual_tab_prophets")
                     )

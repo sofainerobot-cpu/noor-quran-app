@@ -39,6 +39,18 @@ object TajweedParser {
 
     private fun isTanween(c: Char): Boolean = c == fathatan || c == dammatan || c == kasratan
 
+    private val parsedCache = object : LinkedHashMap<String, AnnotatedString>(600, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, AnnotatedString>?): Boolean =
+            size > 600
+    }
+    private val cacheLock = Any()
+
+    fun prewarm(texts: List<String>, defaultColor: Color, darkSurface: Boolean = true) {
+        for (t in texts) {
+            buildTajweedAnnotatedString(t, defaultColor, darkSurface)
+        }
+    }
+
     /**
      * Returns an AnnotatedString where each character cluster matching a Tajweed rule
      * is styled with the rule's color.
@@ -48,6 +60,10 @@ object TajweedParser {
         defaultColor: Color,
         darkSurface: Boolean = false
     ): AnnotatedString {
+        val cacheKey = "${text.hashCode()}|${text.length}|${defaultColor.value}|$darkSurface"
+        synchronized(cacheLock) {
+            parsedCache[cacheKey]?.let { return it }
+        }
         val ruleColors = Array<TajweedRule?>(text.length) { null }
         val n = text.length
 
@@ -125,7 +141,7 @@ object TajweedParser {
             i = clusterEnd
         }
 
-        return buildAnnotatedString {
+        val built = buildAnnotatedString {
             var runStart = 0
             while (runStart < n) {
                 val rule = ruleColors[runStart]
@@ -141,6 +157,10 @@ object TajweedParser {
                 runStart = runEnd
             }
         }
+        synchronized(cacheLock) {
+            parsedCache[cacheKey] = built
+        }
+        return built
     }
 
     private fun markRange(arr: Array<TajweedRule?>, start: Int, end: Int, rule: TajweedRule) {

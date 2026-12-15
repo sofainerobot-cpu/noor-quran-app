@@ -68,6 +68,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -157,7 +158,8 @@ fun LibraryScreen(
             item {
                 PrimaryTabRow(
                     selectedTabIndex = selectedSubTab,
-                    containerColor = Color.Transparent
+                    containerColor = Color.Transparent,
+                    modifier = Modifier.clipToBounds()
                 ) {
                     Tab(
                         selected = selectedSubTab == 0,
@@ -166,6 +168,7 @@ fun LibraryScreen(
                             Text(
                                 text = strings.searchQuranTitle,
                                 maxLines = 1,
+                                softWrap = false,
                                 overflow = TextOverflow.Ellipsis
                             )
                         },
@@ -178,6 +181,7 @@ fun LibraryScreen(
                             Text(
                                 text = strings.bookmarksTitle,
                                 maxLines = 1,
+                                softWrap = false,
                                 overflow = TextOverflow.Ellipsis
                             )
                         },
@@ -190,6 +194,7 @@ fun LibraryScreen(
                             Text(
                                 text = if (isArabicUi) "التحميلات" else "Downloads",
                                 maxLines = 1,
+                                softWrap = false,
                                 overflow = TextOverflow.Ellipsis
                             )
                         },
@@ -618,38 +623,25 @@ fun LibraryScreen(
                                         )
                                     }
 
-                                    Box {
-                                        PremiumButton(
-                                            text = if (isArabicUi) {
-                                                "${selectedReciter.nameAr} • ${selectedReciter.kbps} kbps"
-                                            } else {
-                                                "${selectedReciter.nameEn} • ${selectedReciter.kbps} kbps"
-                                            },
-                                            icon = Icons.Filled.Headphones,
-                                            style = PremiumButtonStyle.OUTLINED_GLASS,
-                                            onClick = { audioReciterMenu = true },
-                                            modifier = Modifier.fillMaxWidth()
+                                    PremiumButton(
+                                        text = if (isArabicUi) {
+                                            "${selectedReciter.nameAr} • ${selectedReciter.kbps} kbps"
+                                        } else {
+                                            "${selectedReciter.nameEn} • ${selectedReciter.kbps} kbps"
+                                        },
+                                        icon = Icons.Filled.Headphones,
+                                        style = PremiumButtonStyle.OUTLINED_GLASS,
+                                        onClick = { audioReciterMenu = true },
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                    if (audioReciterMenu) {
+                                        com.example.ui.components.ReciterPickerSheet(
+                                            selectedReciterId = selectedReciter.identifier,
+                                            isArabicUi = isArabicUi,
+                                            strings = strings,
+                                            onSelectReciter = onReciterSelected,
+                                            onDismiss = { audioReciterMenu = false }
                                         )
-                                        DropdownMenu(
-                                            expanded = audioReciterMenu,
-                                            onDismissRequest = { audioReciterMenu = false },
-                                            modifier = Modifier.heightIn(max = 320.dp)
-                                        ) {
-                                            QuranCatalog.reciters.forEach { rec ->
-                                                DropdownMenuItem(
-                                                    text = {
-                                                        Text(
-                                                            if (isArabicUi) "${rec.nameAr} (${rec.kbps} kbps)"
-                                                            else "${rec.nameEn} (${rec.kbps} kbps)"
-                                                        )
-                                                    },
-                                                    onClick = {
-                                                        onReciterSelected(rec.identifier)
-                                                        audioReciterMenu = false
-                                                    }
-                                                )
-                                            }
-                                        }
                                     }
                                 }
                             }

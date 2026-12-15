@@ -1,5 +1,8 @@
 package com.example.prayer
 
+import java.util.Calendar
+import java.util.Locale
+import java.util.TimeZone
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.acos
@@ -7,9 +10,6 @@ import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.math.tan
-import java.util.Calendar
-import java.util.Locale
-import java.util.TimeZone
 
 data class CityOption(
     val cityAr: String,
@@ -17,7 +17,8 @@ data class CityOption(
     val countryAr: String,
     val countryEn: String,
     val latitude: Double,
-    val longitude: Double
+    val longitude: Double,
+    val countryCode: String = ""
 )
 
 data class PrayerTimesResult(
@@ -35,54 +36,33 @@ data class PrayerTimesResult(
 )
 
 object PrayerLocationsCatalog {
-    val cities = listOf(
-        CityOption("الجزائر", "Algiers", "الجزائر", "Algeria", 36.7538, 3.0588),
-        CityOption("وهران", "Oran", "الجزائر", "Algeria", 35.6971, -0.6308),
-        CityOption("قسنطينة", "Constantine", "الجزائر", "Algeria", 36.3650, 6.6147),
-        CityOption("القاهرة", "Cairo", "مصر", "Egypt", 30.0444, 31.2357),
-        CityOption("الإسكندرية", "Alexandria", "مصر", "Egypt", 31.2001, 29.9187),
-        CityOption("الرباط", "Rabat", "المغرب", "Morocco", 34.0209, -6.8416),
-        CityOption("الدار البيضاء", "Casablanca", "المغرب", "Morocco", 33.5731, -7.5898),
-        CityOption("تونس", "Tunis", "تونس", "Tunisia", 36.8065, 10.1815),
-        CityOption("طرابلس", "Tripoli", "ليبيا", "Libya", 32.8872, 13.1913),
-        CityOption("الخرطوم", "Khartoum", "السودان", "Sudan", 15.5007, 32.5599),
-        CityOption("نواكشوط", "Nouakchott", "موريتانيا", "Mauritania", 18.0735, -15.9582),
-        CityOption("مكة المكرمة", "Makkah", "السعودية", "Saudi Arabia", 21.4225, 39.8262),
-        CityOption("المدينة المنورة", "Madinah", "السعودية", "Saudi Arabia", 24.4672, 39.6111),
-        CityOption("الرياض", "Riyadh", "السعودية", "Saudi Arabia", 24.7136, 46.6753),
-        CityOption("جدة", "Jeddah", "السعودية", "Saudi Arabia", 21.4858, 39.1925),
-        CityOption("عمّان", "Amman", "الأردن", "Jordan", 31.9454, 35.9284),
-        CityOption("القدس", "Jerusalem", "فلسطين", "Palestine", 31.7683, 35.2137),
-        CityOption("بيروت", "Beirut", "لبنان", "Lebanon", 33.8938, 35.5018),
-        CityOption("دمشق", "Damascus", "سوريا", "Syria", 33.5138, 36.2765),
-        CityOption("بغداد", "Baghdad", "العراق", "Iraq", 33.3152, 44.3661),
-        CityOption("صنعاء", "Sana'a", "اليمن", "Yemen", 15.3694, 44.1910),
-        CityOption("دبي", "Dubai", "الإمارات", "UAE", 25.2048, 55.2708),
-        CityOption("أبوظبي", "Abu Dhabi", "الإمارات", "UAE", 24.4539, 54.3773),
-        CityOption("الدوحة", "Doha", "قطر", "Qatar", 25.2854, 51.5310),
-        CityOption("الكويت", "Kuwait City", "الكويت", "Kuwait", 29.3759, 47.9774),
-        CityOption("مسقط", "Muscat", "عُمان", "Oman", 23.5880, 58.3829),
-        CityOption("المنامة", "Manama", "البحرين", "Bahrain", 26.2285, 50.5860),
-        CityOption("إسطنبول", "Istanbul", "تركيا", "Turkey", 41.0082, 28.9784),
-        CityOption("أنقرة", "Ankara", "تركيا", "Turkey", 39.9334, 32.8597),
-        CityOption("كراتشي", "Karachi", "باكستان", "Pakistan", 24.8607, 67.0011),
-        CityOption("لاهور", "Lahore", "باكستان", "Pakistan", 31.5204, 74.3587),
-        CityOption("دكا", "Dhaka", "بنغلاديش", "Bangladesh", 23.8103, 90.4125),
-        CityOption("كوالالمبور", "Kuala Lumpur", "ماليزيا", "Malaysia", 3.1390, 101.6869),
-        CityOption("جاكرتا", "Jakarta", "إندونيسيا", "Indonesia", -6.2088, 106.8456),
-        CityOption("سنغافورة", "Singapore", "سنغافورة", "Singapore", 1.3521, 103.8198),
-        CityOption("لندن", "London", "المملكة المتحدة", "UK", 51.5072, -0.1276),
-        CityOption("باريس", "Paris", "فرنسا", "France", 48.8566, 2.3522),
-        CityOption("بروكسل", "Brussels", "بلجيكا", "Belgium", 50.8503, 4.3517),
-        CityOption("أمستردام", "Amsterdam", "هولندا", "Netherlands", 52.3676, 4.9041),
-        CityOption("برلين", "Berlin", "ألمانيا", "Germany", 52.5200, 13.4050),
-        CityOption("مدريد", "Madrid", "إسبانيا", "Spain", 40.4168, -3.7038),
-        CityOption("نيويورك", "New York", "الولايات المتحدة", "USA", 40.7128, -74.0060),
-        CityOption("شيكاغو", "Chicago", "الولايات المتحدة", "USA", 41.8781, -87.6298),
-        CityOption("لوس أنجلوس", "Los Angeles", "الولايات المتحدة", "USA", 34.0522, -118.2437),
-        CityOption("تورونتو", "Toronto", "كندا", "Canada", 43.6532, -79.3832),
-        CityOption("سيدني", "Sydney", "أستراليا", "Australia", -33.8688, 151.2093)
-    )
+
+    val countries: List<CountryOption>
+        get() = WorldCountriesData.countries
+
+    val cities: List<CityOption> by lazy {
+        (WorldCitiesArabAndAfrica.cities + WorldCitiesAsiaEuropeAmericas.cities)
+            .filterNot { isBlockedRegion(it.countryCode, it.countryEn, it.countryAr) }
+    }
+
+    val citiesByCountryCode: Map<String, List<CityOption>> by lazy {
+        cities.groupBy { it.countryCode.uppercase() }
+    }
+
+    val cachedDefaultDetectedCity: CityOption by lazy {
+        detectCityFromTimezoneAndLocale()
+    }
+
+    fun isBlockedRegion(code: String?, countryEn: String?, countryAr: String?): Boolean {
+        if (code.equals("IL", ignoreCase = true)) return true
+        if (countryEn?.contains("israel", ignoreCase = true) == true) return true
+        if (countryAr?.contains("إسرائيل") == true || countryAr?.contains("اسرائيل") == true) return true
+        return false
+    }
+
+    fun citiesForCountry(countryCode: String): List<CityOption> {
+        return citiesByCountryCode[countryCode.uppercase()] ?: emptyList()
+    }
 
     /**
      * Automatically infers a realistic initial city from device TimeZone ID / Locale
@@ -109,8 +89,8 @@ object PrayerLocationsCatalog {
             "Asia/Bahrain" to "Manama",
             "Asia/Amman" to "Amman",
             "Asia/Jerusalem" to "Jerusalem",
-            "Asia/Gaza" to "Jerusalem",
-            "Asia/Hebron" to "Jerusalem",
+            "Asia/Gaza" to "Gaza",
+            "Asia/Hebron" to "Hebron",
             "Asia/Beirut" to "Beirut",
             "Asia/Damascus" to "Damascus",
             "Asia/Baghdad" to "Baghdad",
@@ -128,6 +108,7 @@ object PrayerLocationsCatalog {
             "Europe/Amsterdam" to "Amsterdam",
             "Europe/Berlin" to "Berlin",
             "Europe/Madrid" to "Madrid",
+            "Europe/Rome" to "Rome",
             "America/New_York" to "New York",
             "America/Chicago" to "Chicago",
             "America/Los_Angeles" to "Los Angeles",
@@ -139,21 +120,10 @@ object PrayerLocationsCatalog {
             cities.firstOrNull { it.cityEn == targetEn }?.let { return it }
         }
 
-        // Match by country from Locale if available
-        val localeCountry = locale.country
-        val countryMap = mapOf(
-            "DZ" to "Algiers", "EG" to "Cairo", "MA" to "Casablanca", "TN" to "Tunis",
-            "LY" to "Tripoli", "SA" to "Riyadh", "AE" to "Dubai", "QA" to "Doha",
-            "KW" to "Kuwait City", "OM" to "Muscat", "BH" to "Manama", "JO" to "Amman",
-            "PS" to "Jerusalem", "LB" to "Beirut", "SY" to "Damascus", "IQ" to "Baghdad",
-            "YE" to "Sana'a", "SD" to "Khartoum", "TR" to "Istanbul", "PK" to "Karachi",
-            "BD" to "Dhaka", "MY" to "Kuala Lumpur", "ID" to "Jakarta", "GB" to "London",
-            "FR" to "Paris", "DE" to "Berlin", "BE" to "Brussels", "NL" to "Amsterdam",
-            "ES" to "Madrid", "US" to "New York", "CA" to "Toronto", "AU" to "Sydney"
-        )
-        countryMap[localeCountry]?.let { targetEn ->
-            cities.firstOrNull { it.cityEn == targetEn }?.let { return it }
-        }
+        // Match by country from Locale if available (remap IL -> PS Al-Quds)
+        val rawCountry = locale.country.uppercase()
+        val localeCountry = if (rawCountry == "IL") "PS" else rawCountry
+        citiesByCountryCode[localeCountry]?.firstOrNull()?.let { return it }
 
         // Match closest longitude based on UTC offset (15 degrees per hour)
         val offsetHours = tz.rawOffset / 3_600_000.0

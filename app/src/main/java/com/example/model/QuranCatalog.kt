@@ -1,5 +1,9 @@
 package com.example.model
 
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+
 object QuranCatalog {
 
     private data class RawSurah(
@@ -204,30 +208,96 @@ object QuranCatalog {
         TafsirEdition("en.maududi", "Tafhim al-Qur'an (English)", "تفهيم القرآن", "en")
     )
 
-    val reciters = listOf(
-        ReciterEdition("ar.alafasy", "Alafasy_128kbps", "Mishary Rashid Alafasy", "مشاري راشد العفاسي", "Murattal", 128),
-        ReciterEdition("ar.mahermuaiqly", "MaherAlMuaiqly128kbps", "Maher Al-Muaiqly", "ماهر المعيقلي", "Murattal", 128),
-        ReciterEdition("ar.sudais", "Abdurrahmaan_As-Sudais_192kbps", "Abdul Rahman Al-Sudais", "عبد الرحمن السديس", "Murattal", 192),
-        ReciterEdition("ar.ghamdi", "Ghamadi_40kbps", "Saad Al-Ghamdi", "سعد الغامدي", "Murattal", 40),
-        ReciterEdition("ar.husary", "Husary_128kbps", "Mahmoud Khalil Al-Husary", "محمود خليل الحصري", "Murattal", 128),
-        ReciterEdition("ar.husarymuallim", "Husary_Muallim_128kbps", "Al-Husary (Muallim / Hifz)", "الحصري (المعلم للحفظ)", "Muallim", 128),
-        ReciterEdition("ar.abdulbasitmurattal", "Abdul_Basit_Murattal_192kbps", "Abdul Basit (Murattal)", "عبد الباسط عبد الصمد (مرتل)", "Murattal", 192),
-        ReciterEdition("ar.abdulbasitmujawwad", "Abdul_Basit_Mujawwad_128kbps", "Abdul Basit (Mujawwad)", "عبد الباسط عبد الصمد (مجود)", "Mujawwad", 128),
-        ReciterEdition("ar.minshawi", "Minshawy_Murattal_128kbps", "Muhammad Siddiq Al-Minshawi", "محمد صديق المنشاوي", "Murattal", 128),
-        ReciterEdition("ar.shuraim", "Saood_ash-Shuraym_128kbps", "Saud Al-Shuraim", "سعود الشريم", "Murattal", 128),
-        ReciterEdition("ar.dosari", "Yasser_Ad-Dussary_128kbps", "Yasser Al-Dosari", "ياسر الدوسري", "Murattal", 128),
-        ReciterEdition("ar.qatami", "Nasser_Alqatami_128kbps", "Nasser Al-Qatami", "ناصر القطامي", "Murattal", 128),
-        ReciterEdition("ar.faresabbad", "Fares_Abbad_64kbps", "Fares Abbad", "فارس عباد", "Murattal", 64)
-    )
+    private val _recitersFlow = MutableStateFlow(RecitersCatalog.bundledReciters)
+    val recitersFlow: StateFlow<List<ReciterEdition>> = _recitersFlow.asStateFlow()
+
+    val reciters: List<ReciterEdition>
+        get() = _recitersFlow.value
+
+    fun mergeDynamicReciters(dynamicList: List<ReciterEdition>) {
+        if (dynamicList.isEmpty()) return
+        val base = RecitersCatalog.bundledReciters
+        val existingIds = base.mapTo(HashSet()) { it.identifier }
+        val existingServers = base.mapNotNullTo(HashSet()) { it.mp3QuranServer?.lowercase() }
+        val existingCdn = base.mapNotNullTo(HashSet()) { it.cdnEditionId?.lowercase() }
+
+        val extras = dynamicList.filter { rec ->
+            if (rec.identifier in existingIds) return@filter false
+            val srv = rec.mp3QuranServer?.lowercase()
+            if (srv != null && srv in existingServers) return@filter false
+            val cdn = rec.cdnEditionId?.lowercase()
+            if (cdn != null && cdn in existingCdn && rec.mp3QuranServer == null) return@filter false
+            existingIds.add(rec.identifier)
+            if (srv != null) existingServers.add(srv)
+            true
+        }
+        _recitersFlow.value = base + extras
+    }
 
     fun getReciter(reciterId: String): ReciterEdition =
-        reciters.firstOrNull { it.identifier == reciterId } ?: reciters.first()
+        _recitersFlow.value.firstOrNull { it.identifier == reciterId } ?: _recitersFlow.value.first()
+
+    fun globalAyahNumber(surahNumber: Int, ayahNumber: Int): Int {
+        val surah = getSurah(surahNumber)
+        return surah.startGlobalAyah + ayahNumber.coerceIn(1, surah.ayahCount) - 1
+    }
 
     fun audioUrlForAyah(reciterId: String, surahNumber: Int, ayahNumber: Int): String {
-        val folder = getReciter(reciterId).everyAyahFolder
+        val reciter = getReciter(reciterId)
         val s = surahNumber.toString().padStart(3, '0')
         val a = ayahNumber.toString().padStart(3, '0')
-        return "https://everyayah.com/data/$folder/$s$a.mp3"
+        if (!reciter.everyAyahFolder.isBlank() && reciter.audioMode == ReciterAudioMode.AYAH_BY_AYAH && reciter.everyAyahFolder != "Alafasy_128kbps") {
+            return "https://everyayah.com/data/${reciter.everyAyahFolder}/$s$a.mp3"
+        }
+        if (reciter.identifier == "ar.alafasy") {
+            return "https://everyayah.com/data/Alafasy_128kbps/$s$a.mp3"
+        }
+        if (!reciter.cdnEditionId.isNullOrBlank()) {
+            val gAyah = globalAyahNumber(surahNumber, ayahNumber)
+            return "https://cdn.islamic.network/quran/audio/${reciter.cdnBitrate}/${reciter.cdnEditionId}/$gAyah.mp3"
+        }
+        val srv = reciter.mp3QuranServer
+        if (!srv.isNullOrBlank() && reciter.audioMode == ReciterAudioMode.FULL_SURAH) {
+            return "${srv.trimEnd('/')}/$s.mp3"
+        }
+        return "https://everyayah.com/data/${reciter.everyAyahFolder}/$s$a.mp3"
+    }
+
+    fun fullSurahUrls(reciterId: String, surahNumber: Int): List<String> {
+        val reciter = getReciter(reciterId)
+        val s = surahNumber.toString().padStart(3, '0')
+        return buildList {
+            val srv = reciter.mp3QuranServer
+            val available = reciter.availableSurahs
+            if (!srv.isNullOrBlank() && (available == null || surahNumber in available)) {
+                add("${srv.trimEnd('/')}/$s.mp3")
+            }
+            val cdn = reciter.cdnEditionId
+            if (!cdn.isNullOrBlank()) {
+                add("https://cdn.islamic.network/quran/audio-surah/${reciter.cdnBitrate}/$cdn/$surahNumber.mp3")
+            }
+        }
+    }
+
+    fun candidateAudioUrlsForAyah(reciterId: String, surahNumber: Int, ayahNumber: Int): List<String> {
+        val reciter = getReciter(reciterId)
+        val s = surahNumber.toString().padStart(3, '0')
+        val a = ayahNumber.toString().padStart(3, '0')
+        val gAyah = globalAyahNumber(surahNumber, ayahNumber)
+        return buildList {
+            if (reciter.everyAyahFolder.isNotBlank() &&
+                (reciter.everyAyahFolder != "Alafasy_128kbps" || reciter.identifier == "ar.alafasy" || reciter.identifier == "ar.alafasy64")
+            ) {
+                add("https://everyayah.com/data/${reciter.everyAyahFolder}/$s$a.mp3")
+            }
+            reciter.cdnEditionId?.takeIf { it.isNotBlank() }?.let { cdn ->
+                add("https://cdn.islamic.network/quran/audio/${reciter.cdnBitrate}/$cdn/$gAyah.mp3")
+                if (reciter.cdnBitrate != 64) {
+                    add("https://cdn.islamic.network/quran/audio/64/$cdn/$gAyah.mp3")
+                }
+            }
+            add("https://everyayah.com/data/Alafasy_128kbps/$s$a.mp3")
+        }.distinct()
     }
 
     fun estimatedSurahSizeBytes(surahNumber: Int, reciterId: String): Long {

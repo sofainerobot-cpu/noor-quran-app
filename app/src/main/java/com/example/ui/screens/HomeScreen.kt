@@ -59,6 +59,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -175,19 +176,27 @@ fun HomeScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clipToBounds()
+                    ) {
                         Text(
                             text = strings.appTitle,
                             style = MaterialTheme.typography.headlineMedium,
                             fontFamily = if (isArabicUi) AmiriFontFamily else CairoFontFamily,
                             fontWeight = FontWeight.ExtraBold,
-                            color = MaterialTheme.colorScheme.secondary
+                            color = MaterialTheme.colorScheme.secondary,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis
                         )
                         Text(
                             text = strings.appSubtitle,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
+                            softWrap = false,
                             overflow = TextOverflow.Ellipsis
                         )
                     }
@@ -650,18 +659,35 @@ fun HomeScreen(
                     )
                     PrimaryTabRow(
                         selectedTabIndex = selectedSubTab,
-                        containerColor = Color.Transparent
+                        containerColor = Color.Transparent,
+                        modifier = Modifier.clipToBounds()
                     ) {
                         Tab(
                             selected = selectedSubTab == 0,
                             onClick = { selectedSubTab = 0 },
-                            text = { Text(strings.surahsTab, fontWeight = FontWeight.Bold) },
+                            text = {
+                                Text(
+                                    text = strings.surahsTab,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            },
                             modifier = Modifier.testTag("tab_surahs")
                         )
                         Tab(
                             selected = selectedSubTab == 1,
                             onClick = { selectedSubTab = 1 },
-                            text = { Text(strings.juzTab, fontWeight = FontWeight.Bold) },
+                            text = {
+                                Text(
+                                    text = strings.juzTab,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            },
                             modifier = Modifier.testTag("tab_juz")
                         )
                     }
@@ -669,7 +695,11 @@ fun HomeScreen(
             }
 
             if (selectedSubTab == 0) {
-                items(filteredSurahs, key = { it.number }) { surah ->
+                items(
+                    items = filteredSurahs,
+                    key = { it.number },
+                    contentType = { "surah_row" }
+                ) { surah ->
                     SurahIndexRow(
                         surah = surah,
                         isDownloaded = surah.number in downloadedSurahs,
@@ -679,7 +709,11 @@ fun HomeScreen(
                     )
                 }
             } else {
-                items(QuranCatalog.juzList, key = { it.number }) { juz ->
+                items(
+                    items = QuranCatalog.juzList,
+                    key = { it.number },
+                    contentType = { "juz_row" }
+                ) { juz ->
                     JuzIndexRow(
                         juz = juz,
                         strings = strings,
@@ -702,15 +736,19 @@ private fun SurahIndexRow(
     isArabicUi: Boolean,
     onClick: () -> Unit
 ) {
-    PremiumGradientCard(
+    Surface(
         onClick = onClick,
-        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
+        shape = RoundedCornerShape(18.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(0.9.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.30f)),
         modifier = Modifier
             .fillMaxWidth()
             .testTag("surah_item_${surah.number}")
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             RubElHizbBadge(
@@ -724,7 +762,9 @@ private fun SurahIndexRow(
                         text = if (isArabicUi) "سورة ${surah.nameArabic}" else surah.nameEnglish,
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                     if (isDownloaded) {
                         Spacer(modifier = Modifier.width(6.dp))
@@ -762,7 +802,9 @@ private fun SurahIndexRow(
                     fontFamily = AmiriFontFamily,
                     fontSize = 23.sp,
                     fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.secondary
+                    color = MaterialTheme.colorScheme.secondary,
+                    maxLines = 1,
+                    softWrap = false
                 )
             }
         }
@@ -779,15 +821,19 @@ private fun JuzIndexRow(
     val startSurah = QuranCatalog.getSurah(juz.startSurah)
     val endSurah = QuranCatalog.getSurah(juz.endSurah)
 
-    PremiumGradientCard(
+    Surface(
         onClick = onClick,
-        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 14.dp),
+        shape = RoundedCornerShape(18.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(0.9.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.30f)),
         modifier = Modifier
             .fillMaxWidth()
             .testTag("juz_item_${juz.number}")
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             RubElHizbBadge(
@@ -803,7 +849,9 @@ private fun JuzIndexRow(
                         "${strings.juzLabel} ${juz.number}"
                     },
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
                 Text(
                     text = if (isArabicUi) {
@@ -812,7 +860,9 @@ private fun JuzIndexRow(
                         "${startSurah.nameEnglish} ${juz.startAyah} – ${endSurah.nameEnglish} ${juz.endAyah}"
                     },
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
@@ -821,7 +871,9 @@ private fun JuzIndexRow(
                     fontFamily = AmiriFontFamily,
                     fontSize = 21.sp,
                     fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.secondary
+                    color = MaterialTheme.colorScheme.secondary,
+                    maxLines = 1,
+                    softWrap = false
                 )
             }
         }

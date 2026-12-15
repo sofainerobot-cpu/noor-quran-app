@@ -5,6 +5,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,7 +27,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.MenuBook
@@ -45,7 +45,6 @@ import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -69,7 +68,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
@@ -81,11 +80,13 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.audio.AudioPlaybackState
+import com.example.audio.AudioProgressState
 import com.example.data.local.UserSettings
 import com.example.model.ArabicScriptStyle
 import com.example.model.AyahItem
@@ -107,6 +108,8 @@ import com.example.ui.theme.AmiriFontFamily
 import com.example.ui.theme.CairoFontFamily
 import com.example.ui.theme.ScheherazadeFontFamily
 import com.example.ui.utils.AyahImageSharer
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -118,6 +121,7 @@ fun ReaderScreen(
     isArabicUi: Boolean,
     bookmarks: List<BookmarkItem>,
     audioState: AudioPlaybackState,
+    audioProgressFlow: StateFlow<AudioProgressState> = remember { MutableStateFlow(AudioProgressState()) },
     onBack: () -> Unit,
     onOpenSurah: (Int, Int) -> Unit,
     onRetry: () -> Unit,
@@ -183,52 +187,102 @@ fun ReaderScreen(
     }
 
     Scaffold(
+        modifier = Modifier.clipToBounds(),
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
-            TopAppBar(
-                title = {
-                    Column {
-                        Text(
-                            text = if (isArabicUi) "سورة ${surah.nameArabic}" else surah.nameEnglish,
-                            style = MaterialTheme.typography.titleMedium,
-                            fontFamily = if (isArabicUi) CairoFontFamily else null,
-                            fontWeight = FontWeight.Bold
-                        )
-                        val infoText = if (isArabicUi) {
-                            "${strings.juzLabel} ${QuranCatalog.toArabicDigits(surah.juzStart)} • ${QuranCatalog.toArabicDigits(surah.ayahCount)} ${strings.ayahsLabel}"
-                        } else {
-                            "${strings.juzLabel} ${surah.juzStart} • ${surah.ayahCount} ${strings.ayahsLabel}"
+            Column(modifier = Modifier.fillMaxWidth().clipToBounds()) {
+                TopAppBar(
+                    title = {
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            Text(
+                                text = if (isArabicUi) "سورة ${surah.nameArabic}" else surah.nameEnglish,
+                                style = MaterialTheme.typography.titleMedium,
+                                fontFamily = if (isArabicUi) CairoFontFamily else null,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            val infoText = if (isArabicUi) {
+                                "${strings.juzLabel} ${QuranCatalog.toArabicDigits(surah.juzStart)} • ${QuranCatalog.toArabicDigits(surah.ayahCount)} ${strings.ayahsLabel}"
+                            } else {
+                                "${strings.juzLabel} ${surah.juzStart} • ${surah.ayahCount} ${strings.ayahsLabel}"
+                            }
+                            Text(
+                                text = infoText,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
-                        Text(
-                            text = infoText,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                },
-                navigationIcon = {
-                    IconButton(
-                        onClick = onBack,
-                        modifier = Modifier.testTag("reader_back_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Back"
-                        )
-                    }
-                },
-                actions = {
+                    },
+                    navigationIcon = {
+                        IconButton(
+                            onClick = onBack,
+                            modifier = Modifier.testTag("reader_back_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = "Back"
+                            )
+                        }
+                    },
+                    actions = {
+                        IconButton(
+                            onClick = {
+                                if (audioState.isActive && audioState.surahNumber == surah.number) {
+                                    onTogglePlayPause()
+                                } else {
+                                    onPlayFromAyah(surah.number, 1)
+                                }
+                            },
+                            modifier = Modifier.testTag("reader_play_surah_button")
+                        ) {
+                            val playingThis = audioState.isActive && audioState.surahNumber == surah.number && audioState.isPlaying
+                            Icon(
+                                imageVector = if (playingThis) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                                contentDescription = strings.playFromHere,
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                        }
+
+                        IconButton(
+                            onClick = onOpenSettings,
+                            modifier = Modifier.testTag("reader_settings_button")
+                        ) {
+                            Icon(Icons.Filled.Settings, contentDescription = strings.settingsTitle)
+                        }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.background
+                    )
+                )
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clipToBounds()
+                        .horizontalScroll(rememberScrollState())
+                        .padding(horizontal = 16.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     FilterChip(
                         selected = readerState.hifzModeActive,
                         onClick = onToggleHifzMode,
                         leadingIcon = {
                             Icon(Icons.Filled.Psychology, contentDescription = null, modifier = Modifier.size(16.dp))
                         },
-                        label = { Text(strings.hifzModeToggle, style = MaterialTheme.typography.labelSmall) },
+                        label = {
+                            Text(
+                                text = strings.hifzModeToggle,
+                                style = MaterialTheme.typography.labelSmall,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        },
                         modifier = Modifier.testTag("reader_hifz_toggle")
                     )
-
-                    Spacer(modifier = Modifier.width(4.dp))
 
                     val nextMode = when (settings.readingMode) {
                         ReadingMode.VERSE_BY_VERSE -> ReadingMode.TAJWEED_MUSHAF
@@ -244,7 +298,14 @@ fun ReaderScreen(
                     }
                     AssistChip(
                         onClick = { onCycleReadingMode(nextMode) },
-                        label = { Text(modeLabel, style = MaterialTheme.typography.labelSmall) },
+                        label = {
+                            Text(
+                                text = modeLabel,
+                                style = MaterialTheme.typography.labelSmall,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        },
                         leadingIcon = {
                             Icon(
                                 imageVector = Icons.Outlined.AutoStories,
@@ -254,41 +315,15 @@ fun ReaderScreen(
                         },
                         modifier = Modifier.testTag("reader_mode_toggle")
                     )
-
-                    IconButton(
-                        onClick = {
-                            if (audioState.isActive && audioState.surahNumber == surah.number) {
-                                onTogglePlayPause()
-                            } else {
-                                onPlayFromAyah(surah.number, 1)
-                            }
-                        },
-                        modifier = Modifier.testTag("reader_play_surah_button")
-                    ) {
-                        val playingThis = audioState.isActive && audioState.surahNumber == surah.number && audioState.isPlaying
-                        Icon(
-                            imageVector = if (playingThis) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                            contentDescription = strings.playFromHere,
-                            tint = MaterialTheme.colorScheme.primary
-                        )
-                    }
-
-                    IconButton(
-                        onClick = onOpenSettings,
-                        modifier = Modifier.testTag("reader_settings_button")
-                    ) {
-                        Icon(Icons.Filled.Settings, contentDescription = strings.settingsTitle)
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background
-                )
-            )
+                }
+                HorizontalDivider(color = MaterialTheme.colorScheme.secondary.copy(alpha = 0.16f))
+            }
         },
         bottomBar = {
             Box(modifier = Modifier.navigationBarsPadding()) {
                 AudioPlayerBar(
                     audioState = audioState,
+                    progressFlow = audioProgressFlow,
                     strings = strings,
                     isArabicUi = isArabicUi,
                     onTogglePlayPause = onTogglePlayPause,
@@ -306,6 +341,7 @@ fun ReaderScreen(
         Box(
             modifier = Modifier
                 .fillMaxSize()
+                .clipToBounds()
                 .padding(innerPadding),
             contentAlignment = Alignment.TopCenter
         ) {
@@ -425,7 +461,11 @@ fun ReaderScreen(
                                 }
                             }
 
-                            items(ayahs, key = { it.numberInSurah }) { ayah ->
+                            items(
+                                items = ayahs,
+                                key = { it.numberInSurah },
+                                contentType = { "ayah_card" }
+                            ) { ayah ->
                                 val isPlayingThis = audioState.isActive &&
                                     audioState.surahNumber == ayah.surahNumber &&
                                     audioState.ayahNumber == ayah.numberInSurah
@@ -842,25 +882,95 @@ private fun MushafFlowView(
     onOpenSurah: (Int, Int) -> Unit
 ) {
     val surah = QuranCatalog.getSurah(surahNumber)
+    val pages = remember(ayahs) { ayahs.groupBy { it.page }.entries.toList() }
+    val isIndoPak = settings.mushafPageStyle == MushafPageStyle.INDOPAK
+    val mushafListState = rememberLazyListState()
+
+    val playingAyahNum = if (audioState.isActive && audioState.surahNumber == surahNumber) {
+        audioState.ayahNumber
+    } else -1
+
+    LazyColumn(
+        state = mushafListState,
+        modifier = Modifier
+            .fillMaxSize()
+            .widthIn(max = 720.dp),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        item(key = "mushaf_banner") {
+            SurahOrnamentalBanner(
+                surah = surah,
+                isArabicUi = isArabicUi,
+                showBismillah = showBismillah
+            )
+        }
+
+        if (tajweedColored) {
+            item(key = "tajweed_legend") {
+                TajweedLegendCard(isArabicUi = isArabicUi)
+            }
+        }
+
+        items(
+            items = pages,
+            key = { it.key },
+            contentType = { "mushaf_page" }
+        ) { (pageNum, pageAyahs) ->
+            val activeInPage = if (pageAyahs.any { it.numberInSurah == playingAyahNum }) playingAyahNum else -1
+            MushafPageCard(
+                pageNum = pageNum,
+                pageAyahs = pageAyahs,
+                activeAyahNumber = activeInPage,
+                tajweedColored = tajweedColored,
+                isIndoPak = isIndoPak,
+                pageStyleLabel = if (isArabicUi) settings.mushafPageStyle.labelAr else settings.mushafPageStyle.labelEn,
+                arabicFontSizeSp = settings.arabicFontSizeSp,
+                isArabicUi = isArabicUi,
+                arabicFont = arabicFont,
+                onSelectAyah = onSelectAyah
+            )
+        }
+
+        item(key = "mushaf_footer") {
+            SurahNavigationFooter(
+                surahNumber = surahNumber,
+                isArabicUi = isArabicUi,
+                onOpenSurah = onOpenSurah,
+                onSurahCompleted = { /* handled below via navigation footer */ }
+            )
+        }
+        item { Spacer(modifier = Modifier.height(72.dp)) }
+    }
+}
+
+@Composable
+private fun MushafPageCard(
+    pageNum: Int,
+    pageAyahs: List<AyahItem>,
+    activeAyahNumber: Int,
+    tajweedColored: Boolean,
+    isIndoPak: Boolean,
+    pageStyleLabel: String,
+    arabicFontSizeSp: Float,
+    isArabicUi: Boolean,
+    arabicFont: androidx.compose.ui.text.font.FontFamily,
+    onSelectAyah: (AyahItem) -> Unit
+) {
     val primaryColor = MaterialTheme.colorScheme.primary
     val goldColor = MaterialTheme.colorScheme.secondary
     val highlightBg = MaterialTheme.colorScheme.primaryContainer
     val defaultTextColor = MaterialTheme.colorScheme.onSurface
 
     val annotatedText = remember(
-        ayahs,
+        pageAyahs,
         tajweedColored,
-        audioState.surahNumber,
-        audioState.ayahNumber,
-        audioState.isActive,
+        activeAyahNumber,
         defaultTextColor
     ) {
         buildAnnotatedString {
-            ayahs.forEach { ayah ->
-                val isPlayingThis = audioState.isActive &&
-                    audioState.surahNumber == ayah.surahNumber &&
-                    audioState.ayahNumber == ayah.numberInSurah
-
+            pageAyahs.forEach { ayah ->
+                val isPlayingThis = activeAyahNumber == ayah.numberInSurah
                 pushStringAnnotation(tag = "AYAH", annotation = ayah.numberInSurah.toString())
                 if (isPlayingThis) {
                     withStyle(SpanStyle(background = highlightBg, color = primaryColor)) {
@@ -885,100 +995,73 @@ private fun MushafFlowView(
         }
     }
 
-    var textLayoutResult by remember { mutableStateOf<TextLayoutResult?>(null) }
+    var textLayoutResult by remember(pageNum) { mutableStateOf<TextLayoutResult?>(null) }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .widthIn(max = 720.dp)
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+    Card(
+        shape = RoundedCornerShape(if (isIndoPak) 14.dp else 22.dp),
+        border = BorderStroke(
+            if (isIndoPak) 2.dp else 1.2.dp,
+            MaterialTheme.colorScheme.secondary.copy(alpha = if (isIndoPak) 0.65f else 0.45f)
+        ),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
     ) {
-        SurahOrnamentalBanner(
-            surah = surah,
-            isArabicUi = isArabicUi,
-            showBismillah = showBismillah
-        )
-
-        if (tajweedColored) {
-            TajweedLegendCard(isArabicUi = isArabicUi)
-        }
-
-        val isIndoPak = settings.mushafPageStyle == MushafPageStyle.INDOPAK
-        Card(
-            shape = RoundedCornerShape(if (isIndoPak) 14.dp else 22.dp),
-            border = BorderStroke(
-                if (isIndoPak) 2.dp else 1.2.dp,
-                MaterialTheme.colorScheme.secondary.copy(alpha = if (isIndoPak) 0.65f else 0.45f)
-            ),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-        ) {
-            Column(modifier = Modifier.padding(20.dp)) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(bottom = 12.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+        Column(modifier = Modifier.padding(20.dp)) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 12.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = if (isArabicUi) "اضغط على أي آية للتلاوة أو التفسير" else "Tap any verse for Tafsir, Bookmark, or Recitation",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f)
                 ) {
                     Text(
-                        text = if (isArabicUi) "اضغط على أي آية للتلاوة أو التفسير" else "Tap any verse for Tafsir, Bookmark, or Recitation",
+                        text = "$pageStyleLabel • ص ${if (isArabicUi) QuranCatalog.toArabicDigits(pageNum) else pageNum}",
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.weight(1f)
-                    )
-                    Surface(
-                        shape = RoundedCornerShape(8.dp),
-                        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f)
-                    ) {
-                        val firstPage = ayahs.firstOrNull()?.page ?: 1
-                        Text(
-                            text = "${if (isArabicUi) settings.mushafPageStyle.labelAr else settings.mushafPageStyle.labelEn} • ص ${if (isArabicUi) QuranCatalog.toArabicDigits(firstPage) else firstPage}",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSecondaryContainer,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                        )
-                    }
-                }
-                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-                    Text(
-                        text = annotatedText,
-                        fontFamily = arabicFont,
-                        fontSize = settings.arabicFontSizeSp.sp,
-                        lineHeight = (settings.arabicFontSizeSp * if (isIndoPak) 2.15f else 1.92f).sp,
-                        textAlign = TextAlign.Justify,
-                        onTextLayout = { textLayoutResult = it },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .pointerInput(annotatedText) {
-                                detectTapGestures(
-                                    onDoubleTap = {
-                                        ayahs.firstOrNull()?.let(onSelectAyah)
-                                    },
-                                    onTap = { offset ->
-                                        val layout = textLayoutResult ?: return@detectTapGestures
-                                        val pos = layout.getOffsetForPosition(offset)
-                                        val hit = annotatedText.getStringAnnotations("AYAH", pos, pos).firstOrNull()
-                                        val ayahNum = hit?.item?.toIntOrNull()
-                                        if (ayahNum != null) {
-                                            ayahs.firstOrNull { it.numberInSurah == ayahNum }?.let(onSelectAyah)
-                                        }
-                                    }
-                                )
-                            }
+                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                     )
                 }
             }
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                Text(
+                    text = annotatedText,
+                    fontFamily = arabicFont,
+                    fontSize = arabicFontSizeSp.sp,
+                    lineHeight = (arabicFontSizeSp * if (isIndoPak) 2.15f else 1.92f).sp,
+                    textAlign = TextAlign.Justify,
+                    onTextLayout = { textLayoutResult = it },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .pointerInput(annotatedText) {
+                            detectTapGestures(
+                                onDoubleTap = {
+                                    pageAyahs.firstOrNull()?.let(onSelectAyah)
+                                },
+                                onTap = { offset ->
+                                    val layout = textLayoutResult ?: return@detectTapGestures
+                                    val pos = layout.getOffsetForPosition(offset)
+                                    val hit = annotatedText.getStringAnnotations("AYAH", pos, pos).firstOrNull()
+                                    val ayahNum = hit?.item?.toIntOrNull()
+                                    if (ayahNum != null) {
+                                        pageAyahs.firstOrNull { it.numberInSurah == ayahNum }?.let(onSelectAyah)
+                                    }
+                                }
+                            )
+                        }
+                )
+            }
         }
-
-        SurahNavigationFooter(
-            surahNumber = surahNumber,
-            isArabicUi = isArabicUi,
-            onOpenSurah = onOpenSurah,
-            onSurahCompleted = { /* handled below via navigation footer */ }
-        )
-        Spacer(modifier = Modifier.height(72.dp))
     }
 }
 

@@ -38,8 +38,10 @@ object IpLocationDetector {
                 val lat = json.optDouble("latitude", Double.NaN)
                 val lon = json.optDouble("longitude", Double.NaN)
                 val city = json.optString("city", "")
-                val country = json.optString("country", "")
+                val rawCountry = json.optString("country", "")
+                val countryCode = json.optString("country_code", "")
                 if (lat.isNaN() || lon.isNaN() || city.isBlank()) return null
+                val country = if (PrayerLocationsCatalog.isBlockedRegion(countryCode, rawCountry, rawCountry)) "Palestine" else rawCountry
                 IpDetectedLocation(city, country, lat, lon)
             }
         }.getOrNull()
@@ -59,8 +61,10 @@ object IpLocationDetector {
                 val lat = json.optDouble("latitude", Double.NaN)
                 val lon = json.optDouble("longitude", Double.NaN)
                 val city = json.optString("city", "")
-                val country = json.optString("country_name", "")
+                val rawCountry = json.optString("country_name", "")
+                val countryCode = json.optString("country_code", "")
                 if (lat.isNaN() || lon.isNaN() || city.isBlank()) return null
+                val country = if (PrayerLocationsCatalog.isBlockedRegion(countryCode, rawCountry, rawCountry)) "Palestine" else rawCountry
                 IpDetectedLocation(city, country, lat, lon)
             }
         }.getOrNull()

@@ -5,6 +5,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.audio.AppSoundManager
 import com.example.audio.AudioPlaybackState
+import com.example.audio.AudioProgressState
 import com.example.audio.AudioRecitationController
 import com.example.data.local.QuranDatabase
 import com.example.data.local.UserPreferencesRepository
@@ -172,6 +173,9 @@ class QuranViewModel(application: Application) : AndroidViewModel(application) {
     private val _prayerState = MutableStateFlow(PrayerUiState())
     val prayerState: StateFlow<PrayerUiState> = _prayerState.asStateFlow()
 
+    private val _prayerCountdownText = MutableStateFlow("00:00:00")
+    val prayerCountdownText: StateFlow<String> = _prayerCountdownText.asStateFlow()
+
     private val _adhkarCounts = MutableStateFlow<Map<String, Int>>(emptyMap())
     val adhkarCounts: StateFlow<Map<String, Int>> = _adhkarCounts.asStateFlow()
 
@@ -189,6 +193,15 @@ class QuranViewModel(application: Application) : AndroidViewModel(application) {
         localFileProvider = { reciterId, surah, ayah ->
             repository.getLocalAyahAudioFile(reciterId, surah, ayah)
         },
+        localFullSurahProvider = { reciterId, surah ->
+            repository.getLocalFullSurahAudioFile(reciterId, surah)
+        },
+        cachedStreamProvider = { reciterId, surah, ayah ->
+            repository.getCachedStreamAyahFile(reciterId, surah, ayah)
+        },
+        onPrefetchNext = { reciterId, surah, ayah ->
+            viewModelScope.launch { repository.prefetchAyahAudio(reciterId, surah, ayah) }
+        },
         onAyahAdvanced = { surah, ayah ->
             viewModelScope.launch { prefs.updateLastRead(surah, ayah) }
             val currentReader = _readerState.value
@@ -203,6 +216,7 @@ class QuranViewModel(application: Application) : AndroidViewModel(application) {
     )
 
     val audioState: StateFlow<AudioPlaybackState> = audioController.state
+    val audioProgressState: StateFlow<AudioProgressState> = audioController.progressState
 
     val dailyVerse: ThematicVerseRef = run {
         val dayIndex = (System.currentTimeMillis() / (1000L * 60 * 60 * 24)).toInt()
@@ -238,6 +252,11 @@ class QuranViewModel(application: Application) : AndroidViewModel(application) {
                 }
                 lastKey = newKey
             }
+        }
+
+        // Load cached/live 100-400+ reciters catalog on IO without blocking startup
+        viewModelScope.launch {
+            repository.syncAndLoadCachedReciters()
         }
 
         // Prefetch user's last-read Surah + Surah Al-Kahf on Fridays for instant opening
@@ -926,12 +945,16 @@ class QuranViewModel(application: Application) : AndroidViewModel(application) {
         val secs = diffSec % 60
         val countdown = String.format(Locale.US, "%02d:%02d:%02d", hrs, mins, secs)
 
-        _prayerState.update {
-            it.copy(
-                nextPrayerNameAr = chosen.ar,
-                nextPrayerNameEn = chosen.en,
-                countdownText = countdown
-            )
+        _prayerCountdownText.value = countdown
+        val currentPrayer = _prayerState.value
+        if (currentPrayer.nextPrayerNameEn != chosen.en) {
+            _prayerState.update {
+                it.copy(
+                    nextPrayerNameAr = chosen.ar,
+                    nextPrayerNameEn = chosen.en,
+                    countdownText = countdown
+                )
+            }
         }
     }
 

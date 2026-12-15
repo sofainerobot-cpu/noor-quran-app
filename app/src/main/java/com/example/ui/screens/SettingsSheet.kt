@@ -404,34 +404,31 @@ fun SettingsSheet(
             }
 
             // Reciter
-            var reciterMenu by remember { mutableStateOf(false) }
-            val currentReciter = QuranCatalog.reciters.firstOrNull {
-                it.identifier == settings.reciterEdition
-            } ?: QuranCatalog.reciters.first()
+            var showReciterSheet by remember { mutableStateOf(false) }
+            val currentReciter = QuranCatalog.getReciter(settings.reciterEdition)
 
             Column {
                 Text(strings.reciterLabel, style = MaterialTheme.typography.labelMedium)
                 Spacer(modifier = Modifier.height(6.dp))
                 OutlinedButton(
-                    onClick = { reciterMenu = true },
+                    onClick = { showReciterSheet = true },
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text(if (isArabicUi) currentReciter.nameAr else currentReciter.nameEn)
+                    Text(
+                        text = if (isArabicUi) currentReciter.nameAr else currentReciter.nameEn,
+                        maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                    )
                 }
-                DropdownMenu(
-                    expanded = reciterMenu,
-                    onDismissRequest = { reciterMenu = false }
-                ) {
-                    QuranCatalog.reciters.forEach { rec ->
-                        DropdownMenuItem(
-                            text = { Text(if (isArabicUi) rec.nameAr else rec.nameEn) },
-                            onClick = {
-                                onReciterChange(rec.identifier)
-                                reciterMenu = false
-                            }
-                        )
-                    }
-                }
+            }
+            if (showReciterSheet) {
+                com.example.ui.components.ReciterPickerSheet(
+                    selectedReciterId = settings.reciterEdition,
+                    isArabicUi = isArabicUi,
+                    strings = strings,
+                    onSelectReciter = onReciterChange,
+                    onDismiss = { showReciterSheet = false }
+                )
             }
 
             // Auto scroll

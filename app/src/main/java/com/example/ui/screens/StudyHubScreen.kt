@@ -60,11 +60,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -134,40 +136,81 @@ fun StudyHubScreen(
                 PrimaryScrollableTabRow(
                     selectedTabIndex = selectedSubTab,
                     containerColor = Color.Transparent,
-                    edgePadding = 0.dp
+                    edgePadding = 0.dp,
+                    modifier = Modifier.clipToBounds()
                 ) {
                     Tab(
                         selected = selectedSubTab == 0,
                         onClick = { selectedSubTab = 0 },
-                        text = { Text(strings.hifzTitle, fontWeight = FontWeight.Bold) },
+                        text = {
+                            Text(
+                                text = strings.hifzTitle,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        },
                         icon = { Icon(Icons.Filled.Psychology, contentDescription = null, modifier = Modifier.size(18.dp)) },
                         modifier = Modifier.testTag("study_tab_hifz")
                     )
                     Tab(
                         selected = selectedSubTab == 1,
                         onClick = { selectedSubTab = 1 },
-                        text = { Text(strings.khatmahTitle, fontWeight = FontWeight.Bold) },
+                        text = {
+                            Text(
+                                text = strings.khatmahTitle,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        },
                         icon = { Icon(Icons.AutoMirrored.Filled.MenuBook, contentDescription = null, modifier = Modifier.size(18.dp)) },
                         modifier = Modifier.testTag("study_tab_khatmah")
                     )
                     Tab(
                         selected = selectedSubTab == 2,
                         onClick = { selectedSubTab = 2 },
-                        text = { Text(strings.kidsTitle, fontWeight = FontWeight.Bold) },
+                        text = {
+                            Text(
+                                text = strings.kidsTitle,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        },
                         icon = { Icon(Icons.Filled.ChildCare, contentDescription = null, modifier = Modifier.size(18.dp)) },
                         modifier = Modifier.testTag("study_tab_kids")
                     )
                     Tab(
                         selected = selectedSubTab == 3,
                         onClick = { selectedSubTab = 3 },
-                        text = { Text(strings.tajweedLessonsTitle, fontWeight = FontWeight.Bold) },
+                        text = {
+                            Text(
+                                text = strings.tajweedLessonsTitle,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        },
                         icon = { Icon(Icons.Filled.School, contentDescription = null, modifier = Modifier.size(18.dp)) },
                         modifier = Modifier.testTag("study_tab_tajweed")
                     )
                     Tab(
                         selected = selectedSubTab == 4,
                         onClick = { selectedSubTab = 4 },
-                        text = { Text(strings.tajweedQuizTitle, fontWeight = FontWeight.Bold) },
+                        text = {
+                            Text(
+                                text = strings.tajweedQuizTitle,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        },
                         icon = { Icon(Icons.Filled.Quiz, contentDescription = null, modifier = Modifier.size(18.dp)) },
                         modifier = Modifier.testTag("study_tab_quiz")
                     )

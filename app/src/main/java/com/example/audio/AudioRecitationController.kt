@@ -4,6 +4,7 @@ import android.media.AudioAttributes
 import android.media.MediaPlayer
 import android.media.PlaybackParams
 import com.example.model.QuranCatalog
+import com.example.model.ReciterAudioMode
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -15,11 +16,17 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.io.File
 
+data class AudioProgressState(
+    val positionMs: Int = 0,
+    val durationMs: Int = 0
+)
+
 data class AudioPlaybackState(
     val isActive: Boolean = false,
     val isPlaying: Boolean = false,
     val isBuffering: Boolean = false,
     val isPausingBetweenRepeats: Boolean = false,
+    val isFullSurahTrack: Boolean = false,
     val surahNumber: Int = 1,
     val ayahNumber: Int = 1,
     val totalAyahsInSurah: Int = 7,
@@ -32,22 +39,32 @@ data class AudioPlaybackState(
     val rangeLoopEnabled: Boolean = false,
     val rangeStartAyah: Int = 1,
     val rangeEndAyah: Int = 1,
-    val positionMs: Int = 0,
-    val durationMs: Int = 0,
     val errorMessage: String? = null
+)
+
+private data class AudioSourceCandidate(
+    val source: String,
+    val isFullSurah: Boolean
 )
 
 class AudioRecitationController(
     private val scope: CoroutineScope,
     private val localFileProvider: (reciterId: String, surahNumber: Int, ayahNumber: Int) -> File,
+    private val localFullSurahProvider: ((reciterId: String, surahNumber: Int) -> File)? = null,
+    private val cachedStreamProvider: ((reciterId: String, surahNumber: Int, ayahNumber: Int) -> File)? = null,
+    private val onPrefetchNext: ((reciterId: String, surahNumber: Int, ayahNumber: Int) -> Unit)? = null,
     private val onAyahAdvanced: (surahNumber: Int, ayahNumber: Int) -> Unit
 ) {
     private val _state = MutableStateFlow(AudioPlaybackState())
     val state: StateFlow<AudioPlaybackState> = _state.asStateFlow()
 
+    private val _progressState = MutableStateFlow(AudioProgressState())
+    val progressState: StateFlow<AudioProgressState> = _progressState.asStateFlow()
+
     private var mediaPlayer: MediaPlayer? = null
     private var progressJob: Job? = null
     private var pauseDelayJob: Job? = null
+    private var playbackGeneration = 0L
 
     fun playAyah(
         surahNumber: Int,
@@ -57,13 +74,55 @@ class AudioRecitationController(
         resetRepeatCounter: Boolean = true
     ) {
         pauseDelayJob?.cancel()
+        val gen = ++playbackGeneration
         val surah = QuranCatalog.getSurah(surahNumber)
         val clampedAyah = ayahNumber.coerceIn(1, surah.ayahCount)
-        val localFile = localFileProvider(reciterId, surahNumber, clampedAyah)
-        val source = if (localFile.exists() && localFile.length() > 0L) {
-            localFile.absolutePath
-        } else {
-            QuranCatalog.audioUrlForAyah(reciterId, surahNumber, clampedAyah)
+        val currentState = _state.value
+        val reciter = QuranCatalog.getReciter(reciterId)
+
+        val needsPerAyahControl = currentState.rangeLoopEnabled || currentState.repeatCountTarget != 1
+        val useFullSurah = !needsPerAyahControl && reciter.audioMode == ReciterAudioMode.FULL_SURAH
+
+        val candidates = buildCandidateSources(
+            reciterId = reciterId,
+            surahNumber = surahNumber,
+            ayahNumber = clampedAyah,
+            preferFullSurah = useFullSurah
+        )
+
+        // If full surah stream is already playing for this same surah & reciter, just seek proportionally!
+        val activePlayer = mediaPlayer
+        if (useFullSurah &&
+            activePlayer != null &&
+            currentState.isActive &&
+            currentState.isFullSurahTrack &&
+            currentState.surahNumber == surahNumber &&
+            currentState.reciterId == reciterId &&
+            !currentState.isBuffering
+        ) {
+            val dur = runCatching { activePlayer.duration }.getOrDefault(0)
+            if (dur > 0) {
+                val targetMs = ((clampedAyah - 1).toFloat() / surah.ayahCount.toFloat() * dur).toInt()
+                    .coerceIn(0, (dur - 500).coerceAtLeast(0))
+                runCatching {
+                    activePlayer.seekTo(targetMs)
+                    if (!activePlayer.isPlaying) {
+                        applySpeed(activePlayer, speed)
+                        activePlayer.start()
+                        startProgressTicker()
+                    }
+                    _state.update {
+                        it.copy(
+                            isPlaying = true,
+                            ayahNumber = clampedAyah,
+                            errorMessage = null
+                        )
+                    }
+                    _progressState.value = AudioProgressState(positionMs = targetMs, durationMs = dur)
+                    onAyahAdvanced(surahNumber, clampedAyah)
+                    return
+                }
+            }
         }
 
         _state.update { current ->
@@ -72,20 +131,73 @@ class AudioRecitationController(
                 isPlaying = false,
                 isBuffering = true,
                 isPausingBetweenRepeats = false,
+                isFullSurahTrack = candidates.firstOrNull()?.isFullSurah ?: false,
                 surahNumber = surahNumber,
                 ayahNumber = clampedAyah,
                 totalAyahsInSurah = surah.ayahCount,
                 reciterId = reciterId,
                 playbackSpeed = speed,
                 currentRepeatIteration = if (resetRepeatCounter) 1 else current.currentRepeatIteration,
-                positionMs = 0,
-                durationMs = 0,
                 errorMessage = null
             )
         }
+        _progressState.value = AudioProgressState(0, 0)
 
         onAyahAdvanced(surahNumber, clampedAyah)
-        startMediaPlayer(source, speed)
+
+        if (!useFullSurah) {
+            val nextAyah = if (clampedAyah < surah.ayahCount) clampedAyah + 1 else 1
+            val nextSurah = if (clampedAyah < surah.ayahCount) surahNumber else (surahNumber + 1).coerceAtMost(114)
+            onPrefetchNext?.invoke(reciterId, nextSurah, nextAyah)
+            if (clampedAyah + 2 <= surah.ayahCount) {
+                onPrefetchNext?.invoke(reciterId, surahNumber, clampedAyah + 2)
+            }
+        }
+
+        val initialSeekFraction = if (useFullSurah && clampedAyah > 1) {
+            (clampedAyah - 1).toFloat() / surah.ayahCount.toFloat()
+        } else 0f
+
+        startCandidateMediaPlayer(
+            generation = gen,
+            candidates = candidates,
+            candidateIndex = 0,
+            speed = speed,
+            initialSeekFraction = initialSeekFraction
+        )
+    }
+
+    private fun buildCandidateSources(
+        reciterId: String,
+        surahNumber: Int,
+        ayahNumber: Int,
+        preferFullSurah: Boolean
+    ): List<AudioSourceCandidate> {
+        val list = mutableListOf<AudioSourceCandidate>()
+        if (preferFullSurah) {
+            localFullSurahProvider?.invoke(reciterId, surahNumber)?.let { f ->
+                if (f.exists() && f.length() > 0L) {
+                    list.add(AudioSourceCandidate(f.absolutePath, isFullSurah = true))
+                }
+            }
+            QuranCatalog.fullSurahUrls(reciterId, surahNumber).forEach { url ->
+                list.add(AudioSourceCandidate(url, isFullSurah = true))
+            }
+        }
+
+        val localAyah = localFileProvider(reciterId, surahNumber, ayahNumber)
+        if (localAyah.exists() && localAyah.length() > 0L) {
+            list.add(AudioSourceCandidate(localAyah.absolutePath, isFullSurah = false))
+        }
+        cachedStreamProvider?.invoke(reciterId, surahNumber, ayahNumber)?.let { cf ->
+            if (cf.exists() && cf.length() > 0L) {
+                list.add(AudioSourceCandidate(cf.absolutePath, isFullSurah = false))
+            }
+        }
+        QuranCatalog.candidateAudioUrlsForAyah(reciterId, surahNumber, ayahNumber).forEach { url ->
+            list.add(AudioSourceCandidate(url, isFullSurah = false))
+        }
+        return list.distinctBy { it.source }
     }
 
     fun startHifzRangeLoop(
@@ -129,6 +241,17 @@ class AudioRecitationController(
         }
     }
 
+    fun seekTo(positionMs: Int) {
+        val mp = mediaPlayer ?: return
+        if (_state.value.isBuffering) return
+        val dur = runCatching { mp.duration }.getOrDefault(0).coerceAtLeast(0)
+        val target = positionMs.coerceIn(0, dur)
+        runCatching {
+            mp.seekTo(target)
+            _progressState.value = AudioProgressState(positionMs = target, durationMs = dur)
+        }
+    }
+
     fun togglePlayPause() {
         val current = _state.value
         val player = mediaPlayer
@@ -157,6 +280,14 @@ class AudioRecitationController(
     fun nextAyah() {
         pauseDelayJob?.cancel()
         val current = _state.value
+        if (current.isFullSurahTrack) {
+            if (current.surahNumber < 114) {
+                playAyah(current.surahNumber + 1, 1, current.reciterId, current.playbackSpeed)
+            } else {
+                stop()
+            }
+            return
+        }
         val next = current.ayahNumber + 1
         if (current.rangeLoopEnabled && next > current.rangeEndAyah) {
             playAyah(current.surahNumber, current.rangeStartAyah, current.reciterId, current.playbackSpeed)
@@ -172,17 +303,31 @@ class AudioRecitationController(
     fun previousAyah() {
         pauseDelayJob?.cancel()
         val current = _state.value
+        if (current.isFullSurahTrack) {
+            if (current.surahNumber > 1) {
+                playAyah(current.surahNumber - 1, 1, current.reciterId, current.playbackSpeed)
+            } else {
+                seekTo(0)
+            }
+            return
+        }
         val prev = (current.ayahNumber - 1).coerceAtLeast(1)
         playAyah(current.surahNumber, prev, current.reciterId, current.playbackSpeed)
     }
 
     fun toggleRepeatAyah() {
+        val wasRepeat = _state.value.repeatAyah
+        val st = _state.value
         _state.update {
             val nextRepeat = !it.repeatAyah
             it.copy(
                 repeatAyah = nextRepeat,
                 repeatCountTarget = if (nextRepeat) 0 else 1
             )
+        }
+        // If turning repeat on while streaming a full surah, restart cleanly at ayah level so loop works
+        if (!wasRepeat && st.isActive && st.isFullSurahTrack) {
+            playAyah(st.surahNumber, st.ayahNumber, st.reciterId, st.playbackSpeed)
         }
     }
 
@@ -204,6 +349,7 @@ class AudioRecitationController(
     }
 
     fun stop() {
+        playbackGeneration++
         pauseDelayJob?.cancel()
         stopProgressTicker()
         releasePlayer()
@@ -213,23 +359,58 @@ class AudioRecitationController(
                 isPlaying = false,
                 isBuffering = false,
                 isPausingBetweenRepeats = false,
+                isFullSurahTrack = false,
                 rangeLoopEnabled = false,
-                positionMs = 0,
-                durationMs = 0,
                 errorMessage = null
             )
         }
+        _progressState.value = AudioProgressState(0, 0)
     }
 
     fun release() {
+        playbackGeneration++
         pauseDelayJob?.cancel()
         stopProgressTicker()
         releasePlayer()
     }
 
-    private fun startMediaPlayer(source: String, speed: Float) {
+    private fun startCandidateMediaPlayer(
+        generation: Long,
+        candidates: List<AudioSourceCandidate>,
+        candidateIndex: Int,
+        speed: Float,
+        initialSeekFraction: Float
+    ) {
+        if (generation != playbackGeneration) return
+        if (candidateIndex >= candidates.size) {
+            stopProgressTicker()
+            releasePlayer()
+            _state.update {
+                it.copy(
+                    isBuffering = false,
+                    isPlaying = false,
+                    errorMessage = "Audio unavailable offline"
+                )
+            }
+            return
+        }
+
+        val candidate = candidates[candidateIndex]
         stopProgressTicker()
         releasePlayer()
+
+        var handledFailure = false
+        fun tryFallback() {
+            if (handledFailure || generation != playbackGeneration) return
+            handledFailure = true
+            startCandidateMediaPlayer(
+                generation = generation,
+                candidates = candidates,
+                candidateIndex = candidateIndex + 1,
+                speed = speed,
+                initialSeekFraction = initialSeekFraction
+            )
+        }
 
         val player = MediaPlayer().apply {
             setAudioAttributes(
@@ -239,30 +420,38 @@ class AudioRecitationController(
                     .build()
             )
             setOnPreparedListener { mp ->
+                if (generation != playbackGeneration) {
+                    runCatching { mp.release() }
+                    return@setOnPreparedListener
+                }
+                val dur = mp.duration.coerceAtLeast(0)
+                if (candidate.isFullSurah && initialSeekFraction > 0f && dur > 0) {
+                    val seekMs = (initialSeekFraction * dur).toInt().coerceIn(0, (dur - 500).coerceAtLeast(0))
+                    runCatching { mp.seekTo(seekMs) }
+                }
                 applySpeed(mp, speed)
                 mp.start()
                 _state.update {
                     it.copy(
                         isBuffering = false,
                         isPlaying = true,
-                        durationMs = mp.duration.coerceAtLeast(0),
+                        isFullSurahTrack = candidate.isFullSurah,
                         errorMessage = null
                     )
                 }
+                _progressState.value = AudioProgressState(
+                    positionMs = runCatching { mp.currentPosition }.getOrDefault(0),
+                    durationMs = dur
+                )
                 startProgressTicker()
             }
             setOnCompletionListener {
-                handleAyahCompleted()
+                if (generation == playbackGeneration) {
+                    handleTrackCompleted(candidate.isFullSurah)
+                }
             }
             setOnErrorListener { _, _, _ ->
-                _state.update {
-                    it.copy(
-                        isBuffering = false,
-                        isPlaying = false,
-                        errorMessage = "Audio unavailable offline"
-                    )
-                }
-                stopProgressTicker()
+                tryFallback()
                 true
             }
         }
@@ -270,23 +459,31 @@ class AudioRecitationController(
 
         scope.launch(Dispatchers.IO) {
             runCatching {
-                player.setDataSource(source)
+                player.setDataSource(candidate.source)
                 player.prepareAsync()
             }.onFailure {
-                _state.update {
-                    it.copy(
-                        isBuffering = false,
-                        isPlaying = false,
-                        errorMessage = "Unable to play audio"
-                    )
-                }
+                tryFallback()
             }
         }
     }
 
-    private fun handleAyahCompleted() {
+    private fun handleTrackCompleted(wasFullSurah: Boolean) {
         stopProgressTicker()
         val st = _state.value
+
+        if (wasFullSurah) {
+            if (st.repeatAyah || st.repeatCountTarget == 0) {
+                playAyah(st.surahNumber, 1, st.reciterId, st.playbackSpeed, resetRepeatCounter = false)
+            } else if (st.surahNumber < 114) {
+                playAyah(st.surahNumber + 1, 1, st.reciterId, st.playbackSpeed, resetRepeatCounter = true)
+            } else {
+                val dur = _progressState.value.durationMs
+                _state.update { it.copy(isPlaying = false) }
+                _progressState.value = AudioProgressState(dur, dur)
+            }
+            return
+        }
+
         val shouldRepeatCurrent = st.repeatAyah ||
             st.repeatCountTarget == 0 ||
             st.currentRepeatIteration < st.repeatCountTarget
@@ -325,14 +522,18 @@ class AudioRecitationController(
             return
         }
 
-        // Advance to next ayah (within range or full surah)
+        // Advance continuously to next ayah / next surah
         if (st.rangeLoopEnabled) {
             val nextInRange = if (st.ayahNumber < st.rangeEndAyah) st.ayahNumber + 1 else st.rangeStartAyah
             playAyah(st.surahNumber, nextInRange, st.reciterId, st.playbackSpeed, resetRepeatCounter = true)
         } else if (st.ayahNumber < st.totalAyahsInSurah) {
             playAyah(st.surahNumber, st.ayahNumber + 1, st.reciterId, st.playbackSpeed, resetRepeatCounter = true)
+        } else if (st.surahNumber < 114) {
+            playAyah(st.surahNumber + 1, 1, st.reciterId, st.playbackSpeed, resetRepeatCounter = true)
         } else {
-            _state.update { it.copy(isPlaying = false, positionMs = it.durationMs) }
+            val dur = _progressState.value.durationMs
+            _state.update { it.copy(isPlaying = false) }
+            _progressState.value = AudioProgressState(dur, dur)
         }
     }
 
@@ -349,12 +550,23 @@ class AudioRecitationController(
         progressJob = scope.launch {
             while (true) {
                 val mp = mediaPlayer
-                if (mp != null && _state.value.isPlaying) {
+                val st = _state.value
+                if (mp != null && st.isPlaying) {
                     val pos = runCatching { mp.currentPosition }.getOrDefault(0)
-                    val dur = runCatching { mp.duration }.getOrDefault(0)
-                    _state.update { it.copy(positionMs = pos, durationMs = dur.coerceAtLeast(0)) }
+                    val dur = runCatching { mp.duration }.getOrDefault(0).coerceAtLeast(0)
+                    _progressState.value = AudioProgressState(positionMs = pos, durationMs = dur)
+
+                    // Synchronize approximate highlighted ayah when streaming a full surah file
+                    if (st.isFullSurahTrack && dur > 0 && st.totalAyahsInSurah > 1) {
+                        val approxAyah = (((pos.toFloat() / dur.toFloat()) * st.totalAyahsInSurah).toInt() + 1)
+                            .coerceIn(1, st.totalAyahsInSurah)
+                        if (approxAyah != st.ayahNumber) {
+                            _state.update { it.copy(ayahNumber = approxAyah) }
+                            onAyahAdvanced(st.surahNumber, approxAyah)
+                        }
+                    }
                 }
-                delay(250)
+                delay(400)
             }
         }
     }

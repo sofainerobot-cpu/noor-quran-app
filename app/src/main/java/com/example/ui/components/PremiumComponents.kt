@@ -40,6 +40,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -311,19 +312,23 @@ fun PremiumSectionHeader(
                     center = Offset(cx, cy)
                 )
             }
-            Column {
+            Column(modifier = Modifier.clipToBounds()) {
                 Text(
                     text = title,
                     style = MaterialTheme.typography.titleLarge,
                     fontFamily = if (isArabicUi) AmiriFontFamily else CairoFontFamily,
                     fontWeight = FontWeight.ExtraBold,
-                    color = MaterialTheme.colorScheme.onBackground
+                    color = MaterialTheme.colorScheme.onBackground,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
                 )
                 if (!subtitle.isNullOrBlank()) {
                     Text(
                         text = subtitle,
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
@@ -418,6 +423,7 @@ fun <T> FloatingQuranNavBar(
                         modifier = Modifier
                             .then(if (isSelected) Modifier.weight(1.35f) else Modifier.weight(1f))
                             .then(pillModifier)
+                            .clipToBounds()
                             .clickable {
                                 AppSoundManager.playButtonClick(buttonSoundEnabled)
                                 onSelect(item.tab)
@@ -443,6 +449,7 @@ fun <T> FloatingQuranNavBar(
                                     fontSize = 11.5.sp,
                                     fontWeight = FontWeight.ExtraBold,
                                     maxLines = 1,
+                                    softWrap = false,
                                     overflow = TextOverflow.Ellipsis
                                 )
                             }

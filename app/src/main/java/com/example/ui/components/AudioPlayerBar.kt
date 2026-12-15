@@ -7,13 +7,10 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -48,13 +45,18 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.audio.AudioPlaybackState
+import com.example.audio.AudioProgressState
 import com.example.model.QuranCatalog
 import com.example.ui.state.AppStrings
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 
 @Composable
 fun AudioPlayerBar(
     audioState: AudioPlaybackState,
+    progressFlow: StateFlow<AudioProgressState> = remember { MutableStateFlow(AudioProgressState()) },
     strings: AppStrings,
     isArabicUi: Boolean,
     onTogglePlayPause: () -> Unit,
@@ -67,6 +69,9 @@ fun AudioPlayerBar(
     onOpenCurrentSurah: (Int, Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    var showSpeedMenu by remember { mutableStateOf(false) }
+    var showReciterSheet by remember { mutableStateOf(false) }
+
     AnimatedVisibility(
         visible = audioState.isActive,
         enter = slideInVertically { it },
@@ -75,9 +80,6 @@ fun AudioPlayerBar(
     ) {
         val surah = QuranCatalog.getSurah(audioState.surahNumber)
         val reciter = QuranCatalog.getReciter(audioState.reciterId)
-
-        var showSpeedMenu by remember { mutableStateOf(false) }
-        var showReciterMenu by remember { mutableStateOf(false) }
 
         Surface(
             modifier = Modifier
@@ -89,17 +91,7 @@ fun AudioPlayerBar(
             shadowElevation = 6.dp
         ) {
             Column(modifier = Modifier.fillMaxWidth()) {
-                val progress = if (audioState.durationMs > 0) {
-                    (audioState.positionMs.toFloat() / audioState.durationMs.toFloat()).coerceIn(0f, 1f)
-                } else 0f
-                LinearProgressIndicator(
-                    progress = { progress },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(3.dp),
-                    color = MaterialTheme.colorScheme.primary,
-                    trackColor = MaterialTheme.colorScheme.surfaceVariant
-                )
+                AudioProgressBarStrip(progressFlow = progressFlow)
 
                 Row(
                     modifier = Modifier
@@ -126,9 +118,17 @@ fun AudioPlayerBar(
                             )
                             Text(
                                 text = if (isArabicUi) {
-                                    "${surah.nameArabic} • آية ${QuranCatalog.toArabicDigits(audioState.ayahNumber)}"
+                                    if (audioState.isFullSurahTrack) {
+                                        "سورة ${surah.nameArabic}"
+                                    } else {
+                                        "${surah.nameArabic} • آية ${QuranCatalog.toArabicDigits(audioState.ayahNumber)}"
+                                    }
                                 } else {
-                                    "${surah.nameEnglish} • Ayah ${audioState.ayahNumber}"
+                                    if (audioState.isFullSurahTrack) {
+                                        "Surah ${surah.nameEnglish}"
+                                    } else {
+                                        "${surah.nameEnglish} • Ayah ${audioState.ayahNumber}"
+                                    }
                                 },
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.SemiBold,
@@ -162,7 +162,7 @@ fun AudioPlayerBar(
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier
-                                .clickable { showReciterMenu = true }
+                                .clickable { showReciterSheet = true }
                                 .padding(top = 2.dp)
                         ) {
                             Text(
@@ -180,30 +180,6 @@ fun AudioPlayerBar(
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
-                            }
-                            DropdownMenu(
-                                expanded = showReciterMenu,
-                                onDismissRequest = { showReciterMenu = false },
-                                modifier = Modifier.heightIn(max = 320.dp)
-                            ) {
-                                QuranCatalog.reciters.forEach { item ->
-                                    DropdownMenuItem(
-                                        text = {
-                                            Text(
-                                                text = if (isArabicUi) {
-                                                    "${item.nameAr} (${item.style})"
-                                                } else {
-                                                    "${item.nameEn} (${item.style})"
-                                                },
-                                                fontWeight = if (item.identifier == audioState.reciterId) FontWeight.Bold else FontWeight.Normal
-                                            )
-                                        },
-                                        onClick = {
-                                            onReciterSelected(item.identifier)
-                                            showReciterMenu = false
-                                        }
-                                    )
-                                }
                             }
                         }
                     }
@@ -317,4 +293,30 @@ fun AudioPlayerBar(
             }
         }
     }
+
+    if (showReciterSheet) {
+        ReciterPickerSheet(
+            selectedReciterId = audioState.reciterId,
+            isArabicUi = isArabicUi,
+            strings = strings,
+            onSelectReciter = onReciterSelected,
+            onDismiss = { showReciterSheet = false }
+        )
+    }
+}
+
+@Composable
+private fun AudioProgressBarStrip(progressFlow: StateFlow<AudioProgressState>) {
+    val prog by progressFlow.collectAsStateWithLifecycle()
+    val ratio = if (prog.durationMs > 0) {
+        (prog.positionMs.toFloat() / prog.durationMs.toFloat()).coerceIn(0f, 1f)
+    } else 0f
+    LinearProgressIndicator(
+        progress = { ratio },
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(3.dp),
+        color = MaterialTheme.colorScheme.primary,
+        trackColor = MaterialTheme.colorScheme.surfaceVariant
+    )
 }

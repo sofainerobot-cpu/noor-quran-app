@@ -101,13 +101,25 @@ data class TafsirEdition(
     val language: String
 )
 
+enum class ReciterAudioMode {
+    AYAH_BY_AYAH,
+    FULL_SURAH
+}
+
 data class ReciterEdition(
     val identifier: String,
     val everyAyahFolder: String,
     val nameEn: String,
     val nameAr: String,
     val style: String,
-    val kbps: Int
+    val kbps: Int,
+    val audioMode: ReciterAudioMode = ReciterAudioMode.AYAH_BY_AYAH,
+    val mp3QuranServer: String? = null,
+    val cdnEditionId: String? = null,
+    val cdnBitrate: Int = 128,
+    val rewayaAr: String = "حفص عن عاصم",
+    val rewayaEn: String = "Hafs 'an Asim",
+    val availableSurahs: Set<Int>? = null
 )
 
 data class ThematicVerseRef(

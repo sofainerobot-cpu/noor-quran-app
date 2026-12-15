@@ -1,6 +1,6 @@
 {
-  "name": "نور القرآن | Noor Quran",
-  "description": "Ad-free, privacy-first Holy Quran app with Colored Tajweed Mushaf, Hifz memorization tools, 13 reciters with offline audio downloads, Tafsir Al-Muyassar, word-by-word meanings, Prophets stories, GPS prayer times & Qibla compass, and Hisn al-Muslim Adhkar.",
+  "name": "نور القرآن",
+  "description": "Ad-free, privacy-first Holy Quran app with Colored Tajweed Mushaf, Hifz memorization tools, 100+ reciters with continuous & offline audio, Tafsir Al-Muyassar, word-by-word meanings, Prophets stories, world countries & cities prayer times & Qibla compass, and Hisn al-Muslim Adhkar.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

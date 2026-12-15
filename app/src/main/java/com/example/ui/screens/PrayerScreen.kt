@@ -60,6 +60,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -70,6 +71,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
@@ -78,7 +80,6 @@ import com.example.data.local.UserSettings
 import com.example.prayer.CityOption
 import com.example.prayer.HijriCalendarHelper
 import com.example.prayer.LocationAndCompassHelper
-import com.example.prayer.PrayerLocationsCatalog
 import com.example.ui.components.PremiumButton
 import com.example.ui.components.PremiumButtonStyle
 import com.example.ui.components.PremiumGradientCard
@@ -88,6 +89,8 @@ import com.example.ui.state.AppStrings
 import com.example.ui.state.PrayerUiState
 import com.example.ui.theme.CairoFontFamily
 import androidx.compose.material3.HorizontalDivider
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import java.util.Calendar
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -97,6 +100,7 @@ import kotlin.math.roundToInt
 fun PrayerScreen(
     settings: UserSettings,
     prayerState: PrayerUiState,
+    countdownTextFlow: StateFlow<String> = remember(prayerState.countdownText) { MutableStateFlow(prayerState.countdownText) },
     strings: AppStrings,
     isArabicUi: Boolean,
     isRamadan: Boolean,
@@ -162,19 +166,20 @@ fun PrayerScreen(
             item {
                 PrimaryTabRow(
                     selectedTabIndex = selectedSubTab,
-                    containerColor = Color.Transparent
+                    containerColor = Color.Transparent,
+                    modifier = Modifier.clipToBounds()
                 ) {
                     Tab(
                         selected = selectedSubTab == 0,
                         onClick = { selectedSubTab = 0 },
-                        text = { Text(strings.prayerTitle, fontWeight = FontWeight.Bold) },
+                        text = { Text(strings.prayerTitle, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
                         icon = { Icon(Icons.Filled.Mosque, contentDescription = null, modifier = Modifier.size(18.dp)) },
                         modifier = Modifier.testTag("prayer_tab_times")
                     )
                     Tab(
                         selected = selectedSubTab == 1,
                         onClick = { selectedSubTab = 1 },
-                        text = { Text(strings.hijriCalendarTitle, fontWeight = FontWeight.Bold) },
+                        text = { Text(strings.hijriCalendarTitle, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
                         icon = { Icon(Icons.Filled.CalendarMonth, contentDescription = null, modifier = Modifier.size(18.dp)) },
                         modifier = Modifier.testTag("prayer_tab_hijri")
                     )
@@ -290,8 +295,9 @@ fun PrayerScreen(
                                 fontWeight = FontWeight.Bold
                             )
 
+                            val liveCountdown by countdownTextFlow.collectAsStateWithLifecycle()
                             Text(
-                                text = prayerState.countdownText,
+                                text = liveCountdown,
                                 style = TextStyle(
                                     fontFamily = CairoFontFamily,
                                     fontWeight = FontWeight.ExtraBold,
@@ -447,76 +453,12 @@ fun PrayerScreen(
     }
 
     if (showCityPicker) {
-        var cityFilter by remember { mutableStateOf("") }
-        val filteredCities = remember(cityFilter) {
-            val q = cityFilter.trim()
-            if (q.isEmpty()) PrayerLocationsCatalog.cities
-            else PrayerLocationsCatalog.cities.filter {
-                it.cityAr.contains(q) || it.cityEn.contains(q, ignoreCase = true) ||
-                    it.countryAr.contains(q) || it.countryEn.contains(q, ignoreCase = true)
-            }
-        }
-
-        ModalBottomSheet(
-            onDismissRequest = { showCityPicker = false },
-            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp)
-                    .navigationBarsPadding()
-                    .padding(bottom = 24.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Text(
-                    text = strings.chooseCityBtn,
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold
-                )
-                OutlinedTextField(
-                    value = cityFilter,
-                    onValueChange = { cityFilter = it },
-                    leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
-                    placeholder = { Text(if (isArabicUi) "ابحث عن مدينة أو دولة..." else "Search city or country...") },
-                    singleLine = true,
-                    shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier.fillMaxWidth()
-                )
-                LazyColumn(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(340.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    items(filteredCities) { city ->
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = MaterialTheme.colorScheme.surfaceVariant,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable {
-                                    onSelectCity(city)
-                                    showCityPicker = false
-                                }
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 14.dp, vertical = 12.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Text(
-                                    text = if (isArabicUi) "${city.cityAr} — ${city.countryAr}" else "${city.cityEn}, ${city.countryEn}",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = FontWeight.Medium
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        }
+        PrayerLocationPickerSheet(
+            isArabicUi = isArabicUi,
+            strings = strings,
+            onSelectCity = onSelectCity,
+            onDismiss = { showCityPicker = false }
+        )
     }
 }
 

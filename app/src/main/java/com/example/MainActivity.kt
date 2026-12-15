@@ -37,6 +37,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
@@ -133,7 +134,7 @@ fun QuranAppRoot(
         }
 
         if (accelSensor != null) {
-            sensorManager.registerListener(listener, accelSensor, SensorManager.SENSOR_DELAY_UI)
+            sensorManager.registerListener(listener, accelSensor, SensorManager.SENSOR_DELAY_NORMAL)
         }
         onDispose {
             sensorManager?.unregisterListener(listener)
@@ -149,7 +150,11 @@ fun QuranAppRoot(
             LocalLayoutDirection provides layoutDirection,
             LocalButtonSoundEnabled provides settings.buttonClickSoundEnabled
         ) {
-            Box(modifier = Modifier.fillMaxSize()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clipToBounds()
+            ) {
                 if (readerState.isOpen) {
                     ReaderScreen(
                         readerState = readerState,
@@ -158,6 +163,7 @@ fun QuranAppRoot(
                         isArabicUi = isArabicUi,
                         bookmarks = bookmarks,
                         audioState = audioState,
+                        audioProgressFlow = viewModel.audioProgressState,
                         onBack = { viewModel.closeReader() },
                         onOpenSurah = { surah, ayah ->
                             viewModel.openSurah(surah, ayah, playPageTurnSound = true)
@@ -241,6 +247,7 @@ fun QuranAppRoot(
                             Column {
                                 AudioPlayerBar(
                                     audioState = audioState,
+                                    progressFlow = viewModel.audioProgressState,
                                     strings = strings,
                                     isArabicUi = isArabicUi,
                                     onTogglePlayPause = { viewModel.togglePlayPause() },
@@ -264,6 +271,7 @@ fun QuranAppRoot(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .padding(innerPadding)
+                                .clipToBounds()
                         ) {
                             when (selectedTab) {
                                 MainTab.HOME -> HomeScreen(
@@ -325,6 +333,7 @@ fun QuranAppRoot(
                                 MainTab.PRAYER -> PrayerScreen(
                                     settings = settings,
                                     prayerState = prayerState,
+                                    countdownTextFlow = viewModel.prayerCountdownText,
                                     strings = strings,
                                     isArabicUi = isArabicUi,
                                     isRamadan = isRamadan,

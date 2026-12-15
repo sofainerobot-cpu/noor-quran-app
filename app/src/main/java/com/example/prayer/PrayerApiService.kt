@@ -2,12 +2,17 @@ package com.example.prayer
 
 import com.squareup.moshi.Moshi
 import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
+import okhttp3.Request
+import org.json.JSONObject
 import retrofit2.Retrofit
 import retrofit2.converter.moshi.MoshiConverterFactory
 import retrofit2.http.GET
 import retrofit2.http.Path
 import retrofit2.http.Query
+import java.net.URLEncoder
 import java.util.concurrent.TimeUnit
 
 data class AlAdhanResponse(
@@ -75,5 +80,71 @@ interface PrayerApiService {
                 .build()
                 .create(PrayerApiService::class.java)
         }
+    }
+}
+
+/**
+ * Live online city lookup using Open-Meteo Geocoding API so users can search ANY town/city
+ * in any country when online, strictly excluding Israel.
+ */
+object GlobalCityGeocoder {
+    private val client = OkHttpClient.Builder()
+        .connectTimeout(6, TimeUnit.SECONDS)
+        .readTimeout(6, TimeUnit.SECONDS)
+        .build()
+
+    suspend fun searchCities(
+        query: String,
+        countryCode: String? = null,
+        languageCode: String = "ar"
+    ): List<CityOption> = withContext(Dispatchers.IO) {
+        val trimmed = query.trim()
+        if (trimmed.length < 2) return@withContext emptyList()
+        if (PrayerLocationsCatalog.isBlockedRegion(countryCode, trimmed, trimmed)) {
+            return@withContext emptyList()
+        }
+
+        runCatching {
+            val encoded = URLEncoder.encode(trimmed, "UTF-8")
+            val ccParam = if (!countryCode.isNullOrBlank()) "&countryCode=${countryCode.uppercase()}" else ""
+            val url = "https://geocoding-api.open-meteo.com/v1/search?name=$encoded&count=25&language=$languageCode&format=json$ccParam"
+            val req = Request.Builder().url(url).build()
+            client.newCall(req).execute().use { resp ->
+                if (!resp.isSuccessful) return@withContext emptyList()
+                val body = resp.body?.string() ?: return@withContext emptyList()
+                val arr = JSONObject(body).optJSONArray("results") ?: return@withContext emptyList()
+
+                buildList {
+                    for (i in 0 until arr.length()) {
+                        val obj = arr.optJSONObject(i) ?: continue
+                        val code = obj.optString("country_code", "").uppercase()
+                        val countryName = obj.optString("country", "")
+                        if (PrayerLocationsCatalog.isBlockedRegion(code, countryName, countryName)) continue
+                        val name = obj.optString("name", "").trim()
+                        val admin1 = obj.optString("admin1", "").trim()
+                        val lat = obj.optDouble("latitude", Double.NaN)
+                        val lon = obj.optDouble("longitude", Double.NaN)
+                        if (name.isBlank() || lat.isNaN() || lon.isNaN()) continue
+                        val catalogCountry = WorldCountriesData.byCode[code]
+                        val displayName = if (admin1.isNotBlank() && !admin1.equals(name, ignoreCase = true)) {
+                            "$name ($admin1)"
+                        } else {
+                            name
+                        }
+                        add(
+                            CityOption(
+                                cityAr = displayName,
+                                cityEn = displayName,
+                                countryAr = catalogCountry?.nameAr ?: countryName,
+                                countryEn = catalogCountry?.nameEn ?: countryName,
+                                latitude = lat,
+                                longitude = lon,
+                                countryCode = code
+                            )
+                        )
+                    }
+                }
+            }
+        }.getOrDefault(emptyList())
     }
 }

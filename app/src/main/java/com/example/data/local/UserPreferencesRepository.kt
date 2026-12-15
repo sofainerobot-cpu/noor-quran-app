@@ -177,7 +177,7 @@ class UserPreferencesRepository(private val context: Context) {
         val weekKey = prefs[Keys.WEEKLY_READ_YEAR_WEEK] ?: -1
         val weeklyMask = if (weekKey == currentYearWeek()) (prefs[Keys.WEEKLY_READ_MASK] ?: 0) else 0
 
-        val fallbackCity = PrayerLocationsCatalog.detectCityFromTimezoneAndLocale()
+        val fallbackCity = PrayerLocationsCatalog.cachedDefaultDetectedCity
         val hasSavedLocation = prefs[Keys.HAS_SAVED_PRAYER_LOC] ?: false
 
         val kidsSet = (prefs[Keys.KIDS_MEMORIZED] ?: "")

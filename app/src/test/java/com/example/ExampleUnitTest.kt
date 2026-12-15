@@ -40,12 +40,27 @@ class ExampleUnitTest {
     }
 
     @Test
-    fun recitersAndAudioUrls_areValidForAll13Reciters() {
-        assertEquals(13, QuranCatalog.reciters.size)
+    fun recitersAndAudioUrls_areValidForOver100Reciters() {
+        assertTrue(QuranCatalog.reciters.size >= 100)
+        assertEquals(QuranCatalog.reciters.size, QuranCatalog.reciters.map { it.identifier }.toSet().size)
+        assertTrue(QuranCatalog.reciters.all { it.nameAr.isNotBlank() && it.nameEn.isNotBlank() })
+
         val url = QuranCatalog.audioUrlForAyah("ar.alafasy", 2, 255)
         assertEquals("https://everyayah.com/data/Alafasy_128kbps/002255.mp3", url)
         val sudaisUrl = QuranCatalog.audioUrlForAyah("ar.sudais", 1, 1)
         assertTrue(sudaisUrl.contains("001001.mp3"))
+
+        val fullSurahReciters = QuranCatalog.reciters.filter { !it.mp3QuranServer.isNullOrBlank() }
+        assertTrue(fullSurahReciters.size >= 50)
+        fullSurahReciters.forEach { rec ->
+            val fullUrls = QuranCatalog.fullSurahUrls(rec.identifier, 1)
+            assertTrue("Missing full surah URL for ${rec.identifier}", fullUrls.any { it.startsWith("https://") })
+        }
+
+        QuranCatalog.reciters.forEach { rec ->
+            val candidates = QuranCatalog.candidateAudioUrlsForAyah(rec.identifier, 1, 1)
+            assertTrue("Missing fallback audio URL for ${rec.identifier}", candidates.isNotEmpty())
+        }
         assertTrue(QuranCatalog.estimatedSurahSizeBytes(2, "ar.alafasy") > 0L)
     }
 
@@ -58,10 +73,12 @@ class ExampleUnitTest {
     }
 
     @Test
-    fun tajweedParser_detectsRulesAndLessonsExist() {
+    fun tajweedParser_detectsRulesAndUsesCache() {
         val sample = "إِنَّا أَعْطَيْنَٰكَ ٱلْكَوْثَرَ قُلْ هُوَ ٱللَّهُ أَحَدٌ مَن يَعْمَلْ مِن بَعْدِ مِنْ شَرِّ ٱلضَّآلِّينَ"
-        val annotated = TajweedParser.buildTajweedAnnotatedString(sample, Color.White, darkSurface = true)
-        val distinctColors = annotated.spanStyles.map { it.item.color }.toSet()
+        val annotated1 = TajweedParser.buildTajweedAnnotatedString(sample, Color.White, darkSurface = true)
+        val annotated2 = TajweedParser.buildTajweedAnnotatedString(sample, Color.White, darkSurface = true)
+        assertEquals(annotated1, annotated2)
+        val distinctColors = annotated1.spanStyles.map { it.item.color }.toSet()
         assertTrue(distinctColors.size >= 3)
         assertTrue(TajweedLessonsData.lessons.size >= 6)
         assertTrue(TajweedLessonsData.quizQuestions.size >= 5)
@@ -84,7 +101,30 @@ class ExampleUnitTest {
         val offline = PrayerLocationsCatalog.computeOfflineFallback(30.0444, 31.2357, "Cairo")
         assertTrue(offline.fajr.contains(":"))
         assertTrue(offline.maghrib.contains(":"))
-        assertTrue(PrayerLocationsCatalog.cities.size >= 40)
+        assertTrue(PrayerLocationsCatalog.countries.size >= 190)
+        assertTrue(PrayerLocationsCatalog.cities.size >= 250)
+    }
+
+    @Test
+    fun prayerCatalog_strictlyExcludesIsraelEverywhere() {
+        assertFalse(PrayerLocationsCatalog.countries.any {
+            it.code.equals("IL", ignoreCase = true) ||
+                it.nameEn.contains("israel", ignoreCase = true) ||
+                it.nameAr.contains("إسرائيل") ||
+                it.nameAr.contains("اسرائيل")
+        })
+        assertFalse(PrayerLocationsCatalog.cities.any {
+            it.countryCode.equals("IL", ignoreCase = true) ||
+                it.countryEn.contains("israel", ignoreCase = true) ||
+                it.countryAr.contains("إسرائيل") ||
+                it.countryAr.contains("اسرائيل")
+        })
+        assertTrue(PrayerLocationsCatalog.isBlockedRegion("IL", "Israel", "إسرائيل"))
+        val ilLocaleFallback = PrayerLocationsCatalog.detectCityFromTimezoneAndLocale(
+            tz = TimeZone.getTimeZone("Asia/Jerusalem"),
+            locale = Locale("en", "IL")
+        )
+        assertFalse(ilLocaleFallback.countryCode.equals("IL", ignoreCase = true))
     }
 
     @Test

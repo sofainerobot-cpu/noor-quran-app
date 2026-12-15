@@ -99,7 +99,12 @@ object LocationAndCompassHelper {
             val addresses = geocoder.getFromLocation(lat, lon, 1)
             val first = addresses?.firstOrNull()
             val city = first?.locality ?: first?.subAdminArea ?: first?.adminArea ?: "GPS Location"
-            val country = first?.countryName ?: ""
+            val rawCountry = first?.countryName ?: ""
+            val country = if (PrayerLocationsCatalog.isBlockedRegion(first?.countryCode, rawCountry, rawCountry)) {
+                if (Locale.getDefault().language == "ar") "فلسطين" else "Palestine"
+            } else {
+                rawCountry
+            }
             city to country
         }.getOrElse {
             String.format(Locale.US, "%.2f, %.2f", lat, lon) to ""
