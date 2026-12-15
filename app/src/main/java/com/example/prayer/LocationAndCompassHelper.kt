@@ -1,0 +1,169 @@
+package com.example.prayer
+
+import android.annotation.SuppressLint
+import android.content.Context
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
+import android.location.Geocoder
+import android.location.Location
+import android.location.LocationManager
+import com.google.android.gms.location.LocationServices
+import com.google.android.gms.location.Priority
+import com.google.android.gms.tasks.CancellationTokenSource
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
+import java.util.Locale
+import kotlin.coroutines.resume
+
+data class GpsCoordinateResult(
+    val latitude: Double,
+    val longitude: Double,
+    val cityName: String,
+    val countryName: String
+)
+
+object LocationAndCompassHelper {
+
+    @SuppressLint("MissingPermission")
+    suspend fun fetchCurrentGpsLocation(context: Context): Result<GpsCoordinateResult> {
+        val loc: Location? = tryFusedLocation(context) ?: tryPlatformLocationManager(context)
+        if (loc == null) {
+            return Result.failure(Exception("Location unavailable. Enable GPS or choose city manually."))
+        }
+        val (city, country) = reverseGeocodeCity(context, loc.latitude, loc.longitude)
+        return Result.success(
+            GpsCoordinateResult(
+                latitude = loc.latitude,
+                longitude = loc.longitude,
+                cityName = city,
+                countryName = country
+            )
+        )
+    }
+
+    @SuppressLint("MissingPermission")
+    private suspend fun tryFusedLocation(context: Context): Location? = suspendCancellableCoroutine { cont ->
+        runCatching {
+            val client = LocationServices.getFusedLocationProviderClient(context)
+            val cts = CancellationTokenSource()
+            cont.invokeOnCancellation { cts.cancel() }
+            client.getCurrentLocation(Priority.PRIORITY_BALANCED_POWER_ACCURACY, cts.token)
+                .addOnSuccessListener { location ->
+                    if (location != null) {
+                        if (cont.isActive) cont.resume(location)
+                    } else {
+                        client.lastLocation.addOnSuccessListener { last ->
+                            if (cont.isActive) cont.resume(last)
+                        }.addOnFailureListener {
+                            if (cont.isActive) cont.resume(null)
+                        }
+                    }
+                }
+                .addOnFailureListener {
+                    if (cont.isActive) cont.resume(null)
+                }
+        }.onFailure {
+            if (cont.isActive) cont.resume(null)
+        }
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun tryPlatformLocationManager(context: Context): Location? {
+        return runCatching {
+            val lm = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
+            val providers = listOf(
+                LocationManager.GPS_PROVIDER,
+                LocationManager.NETWORK_PROVIDER,
+                LocationManager.PASSIVE_PROVIDER
+            )
+            providers.firstNotNullOfOrNull { provider ->
+                runCatching { lm.getLastKnownLocation(provider) }.getOrNull()
+            }
+        }.getOrNull()
+    }
+
+    @Suppress("DEPRECATION")
+    private suspend fun reverseGeocodeCity(
+        context: Context,
+        lat: Double,
+        lon: Double
+    ): Pair<String, String> = withContext(Dispatchers.IO) {
+        runCatching {
+            val geocoder = Geocoder(context, Locale.getDefault())
+            val addresses = geocoder.getFromLocation(lat, lon, 1)
+            val first = addresses?.firstOrNull()
+            val city = first?.locality ?: first?.subAdminArea ?: first?.adminArea ?: "GPS Location"
+            val country = first?.countryName ?: ""
+            city to country
+        }.getOrElse {
+            String.format(Locale.US, "%.2f, %.2f", lat, lon) to ""
+        }
+    }
+
+    fun observeDeviceAzimuthDegrees(context: Context): Flow<Float> = callbackFlow {
+        val sensorManager = context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
+        val rotationSensor = sensorManager.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)
+        val accelSensor = sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
+        val magSensor = sensorManager.getDefaultSensor(Sensor.TYPE_MAGNETIC_FIELD)
+
+        val gravity = FloatArray(3)
+        val geomagnetic = FloatArray(3)
+        var hasGravity = false
+        var hasMag = false
+        var smoothedAzimuth = 0f
+
+        val listener = object : SensorEventListener {
+            override fun onSensorChanged(event: SensorEvent) {
+                var rawDeg: Float? = null
+                if (event.sensor.type == Sensor.TYPE_ROTATION_VECTOR) {
+                    val rotMat = FloatArray(9)
+                    val orientation = FloatArray(3)
+                    SensorManager.getRotationMatrixFromVector(rotMat, event.values)
+                    SensorManager.getOrientation(rotMat, orientation)
+                    rawDeg = ((Math.toDegrees(orientation[0].toDouble()) + 360.0) % 360.0).toFloat()
+                } else if (event.sensor.type == Sensor.TYPE_ACCELEROMETER) {
+                    System.arraycopy(event.values, 0, gravity, 0, 3)
+                    hasGravity = true
+                } else if (event.sensor.type == Sensor.TYPE_MAGNETIC_FIELD) {
+                    System.arraycopy(event.values, 0, geomagnetic, 0, 3)
+                    hasMag = true
+                }
+
+                if (rawDeg == null && hasGravity && hasMag) {
+                    val rMat = FloatArray(9)
+                    val iMat = FloatArray(9)
+                    if (SensorManager.getRotationMatrix(rMat, iMat, gravity, geomagnetic)) {
+                        val orientation = FloatArray(3)
+                        SensorManager.getOrientation(rMat, orientation)
+                        rawDeg = ((Math.toDegrees(orientation[0].toDouble()) + 360.0) % 360.0).toFloat()
+                    }
+                }
+
+                rawDeg?.let { target ->
+                    val diff = ((target - smoothedAzimuth + 540f) % 360f) - 180f
+                    smoothedAzimuth = (smoothedAzimuth + diff * 0.25f + 360f) % 360f
+                    trySend(smoothedAzimuth)
+                }
+            }
+
+            override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
+        }
+
+        if (rotationSensor != null) {
+            sensorManager.registerListener(listener, rotationSensor, SensorManager.SENSOR_DELAY_UI)
+        } else {
+            accelSensor?.let { sensorManager.registerListener(listener, it, SensorManager.SENSOR_DELAY_UI) }
+            magSensor?.let { sensorManager.registerListener(listener, it, SensorManager.SENSOR_DELAY_UI) }
+        }
+
+        awaitClose {
+            sensorManager.unregisterListener(listener)
+        }
+    }
+}

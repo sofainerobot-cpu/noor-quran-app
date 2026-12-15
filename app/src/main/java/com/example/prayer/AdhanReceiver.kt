@@ -1,0 +1,77 @@
+package com.example.prayer
+
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.media.RingtoneManager
+import android.os.Build
+import androidx.core.app.NotificationCompat
+import com.example.MainActivity
+import com.example.R
+
+class AdhanReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        val prayerNameAr = intent.getStringExtra(EXTRA_PRAYER_AR) ?: "الصلاة"
+        val prayerNameEn = intent.getStringExtra(EXTRA_PRAYER_EN) ?: "Prayer"
+        val prayerTime = intent.getStringExtra(EXTRA_PRAYER_TIME) ?: ""
+        val notifId = intent.getIntExtra(EXTRA_NOTIF_ID, 1001)
+
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        ensureChannel(manager)
+
+        val launchIntent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
+        val pending = PendingIntent.getActivity(
+            context,
+            notifId,
+            launchIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        val soundEnabled = context
+            .getSharedPreferences("adhan_prefs", Context.MODE_PRIVATE)
+            .getBoolean("adhan_sound_enabled", true)
+
+        val builder = NotificationCompat.Builder(context, CHANNEL_ID)
+            .setSmallIcon(R.mipmap.ic_launcher)
+            .setContentTitle("حان وقت صلاة $prayerNameAr • $prayerNameEn")
+            .setContentText("حيّ على الصلاة — $prayerTime")
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setAutoCancel(true)
+            .setContentIntent(pending)
+
+        if (soundEnabled) {
+            val soundUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+            builder.setSound(soundUri)
+        } else {
+            builder.setSilent(true)
+        }
+
+        manager.notify(notifId, builder.build())
+    }
+
+    companion object {
+        const val CHANNEL_ID = "adhan_prayer_channel"
+        const val EXTRA_PRAYER_AR = "prayer_ar"
+        const val EXTRA_PRAYER_EN = "prayer_en"
+        const val EXTRA_PRAYER_TIME = "prayer_time"
+        const val EXTRA_NOTIF_ID = "notif_id"
+
+        fun ensureChannel(manager: NotificationManager) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                val channel = NotificationChannel(
+                    CHANNEL_ID,
+                    "Adhan & Prayer Reminders",
+                    NotificationManager.IMPORTANCE_HIGH
+                ).apply {
+                    description = "Notifications at the start of daily Islamic prayer times"
+                }
+                manager.createNotificationChannel(channel)
+            }
+        }
+    }
+}

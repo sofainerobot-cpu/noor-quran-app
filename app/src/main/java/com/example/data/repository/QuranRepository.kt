@@ -1,0 +1,576 @@
+package com.example.data.repository
+
+import android.content.Context
+import com.example.data.local.BookmarkEntity
+import com.example.data.local.CachedAyahEntity
+import com.example.data.local.DownloadedAudioEntity
+import com.example.data.local.DownloadedSurahEntity
+import com.example.data.local.HifzProgressEntity
+import com.example.data.local.QuranDao
+import com.example.data.local.UserSettings
+import com.example.data.local.WordMeaningEntity
+import com.example.data.remote.QuranApiService
+import com.example.data.remote.QuranComApiService
+import com.example.data.remote.SurahEditionDto
+import com.example.model.AyahItem
+import com.example.model.BookmarkItem
+import com.example.model.DownloadedAudioInfo
+import com.example.model.HifzSurahProgress
+import com.example.model.QuranCatalog
+import com.example.model.SearchHit
+import com.example.model.WordMeaningItem
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import retrofit2.HttpException
+import java.io.File
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.TimeUnit
+
+class QuranRepository(
+    private val context: Context,
+    private val api: QuranApiService,
+    private val wordApi: QuranComApiService,
+    private val dao: QuranDao
+) {
+    private val downloadClient = OkHttpClient.Builder()
+        .connectTimeout(12, TimeUnit.SECONDS)
+        .readTimeout(15, TimeUnit.SECONDS)
+        .build()
+
+    // Instant in-memory cache keyed by "$surahNumber:$script:$primary:$secondary:$tafsir"
+    private val memorySurahCache = ConcurrentHashMap<String, List<AyahItem>>()
+
+    val downloadedSurahsFlow: Flow<Set<Int>> = dao.observeDownloadedSurahs().map { list ->
+        list.map { it.surahNumber }.toSet()
+    }
+
+    val downloadedAudioFlow: Flow<List<DownloadedAudioInfo>> = dao.observeDownloadedAudio().map { list ->
+        list.map {
+            DownloadedAudioInfo(
+                reciterId = it.reciterId,
+                surahNumber = it.surahNumber,
+                ayahCount = it.ayahCount,
+                sizeBytes = it.sizeBytes,
+                downloadedAt = it.downloadedAt
+            )
+        }
+    }
+
+    val hifzProgressFlow: Flow<List<HifzSurahProgress>> = dao.observeHifzProgress().map { list ->
+        list.map {
+            HifzSurahProgress(
+                surahNumber = it.surahNumber,
+                memorizedAyahs = it.memorizedAyahs,
+                totalAyahs = it.totalAyahs,
+                lastReviewedAt = it.lastReviewedAt,
+                nextReviewDueAt = it.nextReviewDueAt,
+                masteryStage = it.masteryStage
+            )
+        }
+    }
+
+    val bookmarksFlow: Flow<List<BookmarkItem>> = dao.observeBookmarks().map { list ->
+        list.map { entity ->
+            BookmarkItem(
+                id = entity.id,
+                surahNumber = entity.surahNumber,
+                ayahNumber = entity.ayahNumber,
+                surahNameArabic = entity.surahNameArabic,
+                surahNameEnglish = entity.surahNameEnglish,
+                arabicPreview = entity.arabicPreview,
+                note = entity.note,
+                createdAt = entity.createdAt
+            )
+        }
+    }
+
+    suspend fun loadSurahAyahs(
+        surahNumber: Int,
+        settings: UserSettings,
+        forceRefresh: Boolean = false
+    ): Result<List<AyahItem>> {
+        val script = settings.scriptStyle.editionId
+        val primary = settings.primaryTranslation
+        val secondary = if (settings.showSecondaryTranslation) settings.secondaryTranslation else ""
+        val tafsir = settings.tafsirEdition
+
+        val cacheKey = "$surahNumber:$script:$primary:$secondary:$tafsir"
+
+        if (!forceRefresh) {
+            memorySurahCache[cacheKey]?.let { inMem ->
+                return Result.success(inMem)
+            }
+            val cached = dao.getCachedSurahAyahs(surahNumber, script, primary, secondary, tafsir)
+            if (cached.isNotEmpty()) {
+                val cachedWords = dao.getWordsForSurah(surahNumber).groupBy { it.ayahNumber }
+                val mapped = cached.map { entity ->
+                    entity.toDomain(
+                        cachedWords[entity.numberInSurah]?.map {
+                            WordMeaningItem(it.position, it.textArabic, it.translationEn, it.transliteration)
+                        } ?: emptyList()
+                    )
+                }
+                memorySurahCache[cacheKey] = mapped
+                return Result.success(mapped)
+            }
+        }
+
+        val editionsList = buildList {
+            add(script)
+            add(primary)
+            if (secondary.isNotBlank() && secondary != primary) add(secondary)
+            if (tafsir.isNotBlank()) add(tafsir)
+        }.distinct()
+
+        return try {
+            val response = api.getSurahEditions(surahNumber, editionsList.joinToString(","))
+            val items = mapEditionsToAyahItems(
+                surahNumber = surahNumber,
+                editions = response.data,
+                script = script,
+                primary = primary,
+                secondary = secondary,
+                tafsir = tafsir
+            )
+            if (items.isNotEmpty()) {
+                dao.insertAyahs(items.map { it.toEntity(script, primary, secondary, tafsir) })
+                val wordsByAyah = fetchAndCacheWords(surahNumber)
+                val hydrated = items.map { it.copy(words = wordsByAyah[it.numberInSurah] ?: emptyList()) }
+                memorySurahCache[cacheKey] = hydrated
+                Result.success(hydrated)
+            } else {
+                fallbackOrFailure(surahNumber, Exception("Empty Surah response"))
+            }
+        } catch (e: Exception) {
+            try {
+                val minimalResponse = api.getSurahEditions(surahNumber, "$script,$primary")
+                val items = mapEditionsToAyahItems(
+                    surahNumber = surahNumber,
+                    editions = minimalResponse.data,
+                    script = script,
+                    primary = primary,
+                    secondary = "",
+                    tafsir = ""
+                )
+                if (items.isNotEmpty()) {
+                    dao.insertAyahs(items.map { it.toEntity(script, primary, secondary, tafsir) })
+                    return Result.success(items)
+                }
+            } catch (_: Exception) {
+            }
+            fallbackOrFailure(surahNumber, e)
+        }
+    }
+
+    suspend fun prefetchSurah(surahNumber: Int, settings: UserSettings) = withContext(Dispatchers.IO) {
+        if (surahNumber !in 1..114) return@withContext
+        runCatching {
+            loadSurahAyahs(surahNumber, settings, forceRefresh = false)
+        }
+    }
+
+    suspend fun fetchAndCacheWords(surahNumber: Int): Map<Int, List<WordMeaningItem>> {
+        val existing = dao.getWordsForSurah(surahNumber)
+        if (existing.isNotEmpty()) {
+            return existing.groupBy { it.ayahNumber }.mapValues { entry ->
+                entry.value.map { WordMeaningItem(it.position, it.textArabic, it.translationEn, it.transliteration) }
+            }
+        }
+
+        return try {
+            val allEntities = mutableListOf<WordMeaningEntity>()
+            var page = 1
+            var totalPages = 1
+            while (page <= totalPages && page <= 6) {
+                val resp = wordApi.getChapterWords(chapter = surahNumber, page = page, perPage = 50)
+                totalPages = resp.pagination?.total_pages ?: 1
+                for (verse in resp.verses) {
+                    for (w in verse.words) {
+                        if (w.char_type_name != "end") {
+                            val arabic = w.text_uthmani ?: w.text ?: ""
+                            if (arabic.isNotBlank()) {
+                                allEntities.add(
+                                    WordMeaningEntity(
+                                        wordKey = "$surahNumber:${verse.verse_number}:${w.position}",
+                                        surahNumber = surahNumber,
+                                        ayahNumber = verse.verse_number,
+                                        position = w.position,
+                                        textArabic = arabic,
+                                        translationEn = w.translation?.text ?: "",
+                                        transliteration = w.transliteration?.text ?: ""
+                                    )
+                                )
+                            }
+                        }
+                    }
+                }
+                page++
+            }
+            if (allEntities.isNotEmpty()) {
+                dao.insertWords(allEntities)
+            }
+            allEntities.groupBy { it.ayahNumber }.mapValues { entry ->
+                entry.value.map { WordMeaningItem(it.position, it.textArabic, it.translationEn, it.transliteration) }
+            }
+        } catch (_: Exception) {
+            emptyMap()
+        }
+    }
+
+    suspend fun downloadSurahOffline(surahNumber: Int, settings: UserSettings): Result<Unit> {
+        val result = loadSurahAyahs(surahNumber, settings, forceRefresh = true)
+        return result.map { ayahs ->
+            dao.markSurahDownloaded(
+                DownloadedSurahEntity(
+                    surahNumber = surahNumber,
+                    scriptEdition = settings.scriptStyle.editionId,
+                    primaryTranslationEdition = settings.primaryTranslation,
+                    tafsirEdition = settings.tafsirEdition,
+                    ayahCount = ayahs.size
+                )
+            )
+        }
+    }
+
+    suspend fun removeOfflineSurah(surahNumber: Int) {
+        dao.removeDownloadedSurah(surahNumber)
+        dao.deleteCachedSurah(surahNumber)
+    }
+
+    suspend fun clearAllDownloads() {
+        memorySurahCache.clear()
+        dao.clearAllDownloadedMarkers()
+        dao.clearAllCachedAyahs()
+    }
+
+    // --- Offline Audio Downloading ---
+    fun getLocalAyahAudioFile(reciterId: String, surahNumber: Int, ayahNumber: Int): File {
+        val folder = QuranCatalog.getReciter(reciterId).everyAyahFolder
+        val dir = File(context.filesDir, "audio/$folder/$surahNumber")
+        return File(dir, "${ayahNumber.toString().padStart(3, '0')}.mp3")
+    }
+
+    suspend fun downloadSurahAudio(
+        reciterId: String,
+        surahNumber: Int,
+        onProgress: (completedAyahs: Int, totalAyahs: Int) -> Unit
+    ): Result<DownloadedAudioInfo> = withContext(Dispatchers.IO) {
+        val surah = QuranCatalog.getSurah(surahNumber)
+        val folder = QuranCatalog.getReciter(reciterId).everyAyahFolder
+        val dir = File(context.filesDir, "audio/$folder/$surahNumber")
+        if (!dir.exists()) dir.mkdirs()
+
+        var totalBytes = 0L
+        try {
+            for (ayah in 1..surah.ayahCount) {
+                val targetFile = File(dir, "${ayah.toString().padStart(3, '0')}.mp3")
+                if (!targetFile.exists() || targetFile.length() == 0L) {
+                    val url = QuranCatalog.audioUrlForAyah(reciterId, surahNumber, ayah)
+                    val request = Request.Builder().url(url).build()
+                    downloadClient.newCall(request).execute().use { resp ->
+                        if (!resp.isSuccessful) {
+                            throw Exception("HTTP ${resp.code} while downloading Ayah $ayah")
+                        }
+                        val bytes = resp.body?.bytes() ?: throw Exception("Empty audio body")
+                        targetFile.writeBytes(bytes)
+                    }
+                }
+                totalBytes += targetFile.length()
+                onProgress(ayah, surah.ayahCount)
+            }
+            val entity = DownloadedAudioEntity(
+                audioKey = "$reciterId:$surahNumber",
+                reciterId = reciterId,
+                surahNumber = surahNumber,
+                ayahCount = surah.ayahCount,
+                sizeBytes = totalBytes
+            )
+            dao.insertDownloadedAudio(entity)
+            Result.success(
+                DownloadedAudioInfo(
+                    reciterId = reciterId,
+                    surahNumber = surahNumber,
+                    ayahCount = surah.ayahCount,
+                    sizeBytes = totalBytes,
+                    downloadedAt = entity.downloadedAt
+                )
+            )
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    suspend fun deleteSurahAudio(reciterId: String, surahNumber: Int) = withContext(Dispatchers.IO) {
+        val folder = QuranCatalog.getReciter(reciterId).everyAyahFolder
+        val dir = File(context.filesDir, "audio/$folder/$surahNumber")
+        if (dir.exists()) dir.deleteRecursively()
+        dao.deleteDownloadedAudio("$reciterId:$surahNumber")
+    }
+
+    // --- Hifz Progress ---
+    suspend fun markSurahHifzProgress(
+        surahNumber: Int,
+        memorizedAyahs: Int,
+        masteryStage: Int
+    ) {
+        val surah = QuranCatalog.getSurah(surahNumber)
+        val now = System.currentTimeMillis()
+        val reviewIntervalDays = when (masteryStage) {
+            1 -> 1L
+            2 -> 3L
+            else -> 7L
+        }
+        dao.upsertHifzProgress(
+            HifzProgressEntity(
+                surahNumber = surahNumber,
+                memorizedAyahs = memorizedAyahs.coerceIn(1, surah.ayahCount),
+                totalAyahs = surah.ayahCount,
+                lastReviewedAt = now,
+                nextReviewDueAt = now + reviewIntervalDays * 86_400_000L,
+                masteryStage = masteryStage.coerceIn(1, 3)
+            )
+        )
+    }
+
+    suspend fun markSurahReviewed(surahNumber: Int, current: HifzSurahProgress) {
+        val nextStage = (current.masteryStage + 1).coerceAtMost(3)
+        markSurahHifzProgress(surahNumber, current.memorizedAyahs, nextStage)
+    }
+
+    suspend fun deleteHifzProgress(surahNumber: Int) {
+        dao.deleteHifzProgress(surahNumber)
+    }
+
+    // --- Bookmarks ---
+    suspend fun toggleBookmark(
+        surahNumber: Int,
+        ayahNumber: Int,
+        arabicPreview: String,
+        note: String = ""
+    ): Boolean {
+        val existing = dao.getBookmark(surahNumber, ayahNumber)
+        return if (existing != null) {
+            dao.deleteBookmark(surahNumber, ayahNumber)
+            false
+        } else {
+            val surah = QuranCatalog.getSurah(surahNumber)
+            dao.insertBookmark(
+                BookmarkEntity(
+                    surahNumber = surahNumber,
+                    ayahNumber = ayahNumber,
+                    surahNameArabic = surah.nameArabic,
+                    surahNameEnglish = surah.nameEnglish,
+                    arabicPreview = arabicPreview,
+                    note = note
+                )
+            )
+            true
+        }
+    }
+
+    suspend fun updateBookmarkNote(
+        surahNumber: Int,
+        ayahNumber: Int,
+        arabicPreview: String,
+        note: String
+    ) {
+        val existing = dao.getBookmark(surahNumber, ayahNumber)
+        val surah = QuranCatalog.getSurah(surahNumber)
+        dao.insertBookmark(
+            BookmarkEntity(
+                id = existing?.id ?: 0,
+                surahNumber = surahNumber,
+                ayahNumber = ayahNumber,
+                surahNameArabic = surah.nameArabic,
+                surahNameEnglish = surah.nameEnglish,
+                arabicPreview = arabicPreview,
+                note = note,
+                createdAt = existing?.createdAt ?: System.currentTimeMillis()
+            )
+        )
+    }
+
+    suspend fun deleteBookmarkById(id: Long) {
+        dao.deleteBookmarkById(id)
+    }
+
+    // --- Search ---
+    suspend fun searchQuran(query: String, translationEdition: String): Result<List<SearchHit>> {
+        val trimmed = query.trim()
+        if (trimmed.length < 2) return Result.success(emptyList())
+
+        val containsArabic = trimmed.any { it in '\u0600'..'\u06FF' }
+        val editionToSearch = if (containsArabic) "quran-simple-clean" else translationEdition
+
+        return try {
+            val remoteHits = try {
+                val response = api.searchQuran(trimmed, editionToSearch)
+                response.data.matches.take(40).map { match ->
+                    SearchHit(
+                        surahNumber = match.surah.number,
+                        ayahNumber = match.numberInSurah,
+                        surahNameArabic = match.surah.name,
+                        surahNameEnglish = match.surah.englishName,
+                        matchedText = match.text,
+                        isArabicMatch = containsArabic
+                    )
+                }
+            } catch (http: HttpException) {
+                if (http.code() == 404) emptyList() else throw http
+            }
+            if (remoteHits.isNotEmpty()) {
+                Result.success(remoteHits)
+            } else {
+                val localMatches = dao.searchCachedAyahs(trimmed).map { cached ->
+                    val meta = QuranCatalog.getSurah(cached.surahNumber)
+                    SearchHit(
+                        surahNumber = cached.surahNumber,
+                        ayahNumber = cached.numberInSurah,
+                        surahNameArabic = meta.nameArabic,
+                        surahNameEnglish = meta.nameEnglish,
+                        matchedText = if (containsArabic) cached.textArabic else cached.primaryTranslation,
+                        isArabicMatch = containsArabic
+                    )
+                }
+                Result.success(localMatches)
+            }
+        } catch (e: Exception) {
+            val localMatches = dao.searchCachedAyahs(trimmed).map { cached ->
+                val meta = QuranCatalog.getSurah(cached.surahNumber)
+                SearchHit(
+                    surahNumber = cached.surahNumber,
+                    ayahNumber = cached.numberInSurah,
+                    surahNameArabic = meta.nameArabic,
+                    surahNameEnglish = meta.nameEnglish,
+                    matchedText = if (containsArabic) cached.textArabic else cached.primaryTranslation,
+                    isArabicMatch = containsArabic
+                )
+            }
+            if (localMatches.isNotEmpty()) Result.success(localMatches) else Result.failure(e)
+        }
+    }
+
+    private suspend fun fallbackOrFailure(surahNumber: Int, error: Exception): Result<List<AyahItem>> {
+        val anyCached = dao.getAnyCachedSurahAyahs(surahNumber)
+        if (anyCached.isNotEmpty()) {
+            val wordsByAyah = dao.getWordsForSurah(surahNumber).groupBy { it.ayahNumber }
+            return Result.success(
+                anyCached.map { entity ->
+                    entity.toDomain(
+                        wordsByAyah[entity.numberInSurah]?.map {
+                            WordMeaningItem(it.position, it.textArabic, it.translationEn, it.transliteration)
+                        } ?: emptyList()
+                    )
+                }
+            )
+        }
+        val bundled = QuranCatalog.getBundledSurahFallback(surahNumber)
+        if (bundled.isNotEmpty()) {
+            return Result.success(bundled)
+        }
+        return Result.failure(error)
+    }
+
+    private fun mapEditionsToAyahItems(
+        surahNumber: Int,
+        editions: List<SurahEditionDto>,
+        script: String,
+        primary: String,
+        secondary: String,
+        tafsir: String
+    ): List<AyahItem> {
+        val arabicEdition = editions.firstOrNull { it.edition.identifier == script }
+            ?: editions.firstOrNull { it.edition.language == "ar" && it.edition.type == "quran" }
+            ?: return emptyList()
+
+        val primaryEdition = editions.firstOrNull { it.edition.identifier == primary }
+        val secondaryEdition = if (secondary.isNotBlank()) {
+            editions.firstOrNull { it.edition.identifier == secondary }
+        } else null
+        val tafsirDto = if (tafsir.isNotBlank()) {
+            editions.firstOrNull { it.edition.identifier == tafsir }
+        } else null
+
+        return arabicEdition.ayahs.mapIndexed { index, ayah ->
+            val cleanArabic = if (surahNumber != 1 && surahNumber != 9 && ayah.numberInSurah == 1) {
+                stripBismillahPrefix(ayah.text)
+            } else {
+                ayah.text
+            }
+            AyahItem(
+                globalNumber = ayah.number,
+                surahNumber = surahNumber,
+                numberInSurah = ayah.numberInSurah,
+                textArabic = cleanArabic,
+                primaryTranslation = primaryEdition?.ayahs?.getOrNull(index)?.text ?: "",
+                secondaryTranslation = secondaryEdition?.ayahs?.getOrNull(index)?.text,
+                tafsirText = tafsirDto?.ayahs?.getOrNull(index)?.text,
+                juz = ayah.juz,
+                page = ayah.page,
+                hizbQuarter = ayah.hizbQuarter,
+                ruku = ayah.ruku,
+                hasSajda = ayah.sajda.isSajda
+            )
+        }
+    }
+
+    private fun stripBismillahPrefix(text: String): String {
+        val prefixes = listOf(
+            "بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ ",
+            "بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ ",
+            "بِسْمِ اللهِ الرَّحْمنِ الرَّحِيمِ ",
+            "بسم الله الرحمن الرحيم "
+        )
+        for (prefix in prefixes) {
+            if (text.startsWith(prefix)) {
+                return text.removePrefix(prefix).trim()
+            }
+        }
+        return text
+    }
+
+    private fun CachedAyahEntity.toDomain(words: List<WordMeaningItem> = emptyList()) = AyahItem(
+        globalNumber = globalNumber,
+        surahNumber = surahNumber,
+        numberInSurah = numberInSurah,
+        textArabic = textArabic,
+        primaryTranslation = primaryTranslation,
+        secondaryTranslation = secondaryTranslation,
+        tafsirText = tafsirText,
+        juz = juz,
+        page = page,
+        hizbQuarter = hizbQuarter,
+        ruku = ruku,
+        hasSajda = hasSajda,
+        words = words
+    )
+
+    private fun AyahItem.toEntity(
+        script: String,
+        primary: String,
+        secondary: String,
+        tafsir: String
+    ) = CachedAyahEntity(
+        cacheKey = "$surahNumber:$numberInSurah:$script:$primary:$secondary:$tafsir",
+        globalNumber = globalNumber,
+        surahNumber = surahNumber,
+        numberInSurah = numberInSurah,
+        scriptEdition = script,
+        primaryTranslationEdition = primary,
+        secondaryTranslationEdition = secondary,
+        tafsirEdition = tafsir,
+        textArabic = textArabic,
+        primaryTranslation = primaryTranslation,
+        secondaryTranslation = secondaryTranslation,
+        tafsirText = tafsirText,
+        juz = juz,
+        page = page,
+        hizbQuarter = hizbQuarter,
+        ruku = ruku,
+        hasSajda = hasSajda
+    )
+}

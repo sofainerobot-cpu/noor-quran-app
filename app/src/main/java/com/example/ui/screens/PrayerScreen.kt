@@ -1,0 +1,841 @@
+package com.example.ui.screens
+
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.LocationCity
+import androidx.compose.material.icons.filled.Mosque
+import androidx.compose.material.icons.filled.MyLocation
+import androidx.compose.material.icons.filled.NotificationsActive
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.PrimaryTabRow
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Tab
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.data.local.UserSettings
+import com.example.prayer.CityOption
+import com.example.prayer.HijriCalendarHelper
+import com.example.prayer.LocationAndCompassHelper
+import com.example.prayer.PrayerLocationsCatalog
+import com.example.ui.components.PremiumButton
+import com.example.ui.components.PremiumButtonStyle
+import com.example.ui.components.PremiumGradientCard
+import com.example.ui.components.PremiumSectionHeader
+import com.example.ui.components.RamadanCompanionCard
+import com.example.ui.state.AppStrings
+import com.example.ui.state.PrayerUiState
+import com.example.ui.theme.CairoFontFamily
+import androidx.compose.material3.HorizontalDivider
+import java.util.Calendar
+import kotlin.math.abs
+import kotlin.math.roundToInt
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun PrayerScreen(
+    settings: UserSettings,
+    prayerState: PrayerUiState,
+    strings: AppStrings,
+    isArabicUi: Boolean,
+    isRamadan: Boolean,
+    onRequestGpsLocation: () -> Unit,
+    onSelectCity: (CityOption) -> Unit,
+    onRefreshTimes: () -> Unit,
+    onToggleAdhan: (Boolean) -> Unit,
+    onToggleAdhanSound: (Boolean) -> Unit,
+    onLogTaraweeh: (Int) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    var selectedSubTab by rememberSaveable { mutableIntStateOf(0) } // 0 = Prayer & Qibla, 1 = Hijri Calendar
+    var showCityPicker by remember { mutableStateOf(false) }
+
+    val azimuthFlow = remember(context) {
+        LocationAndCompassHelper.observeDeviceAzimuthDegrees(context)
+    }
+    val deviceAzimuth by azimuthFlow.collectAsStateWithLifecycle(initialValue = 0f)
+
+    // GPS permission requested ONLY when user taps GPS button
+    val locationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestMultiplePermissions()
+    ) { permissions ->
+        val granted = permissions[Manifest.permission.ACCESS_COARSE_LOCATION] == true ||
+            permissions[Manifest.permission.ACCESS_FINE_LOCATION] == true
+        if (granted) {
+            onRequestGpsLocation()
+        } else {
+            showCityPicker = true
+        }
+    }
+
+    val notifPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        onToggleAdhan(granted)
+    }
+
+    Box(
+        modifier = modifier.fillMaxSize(),
+        contentAlignment = Alignment.TopCenter
+    ) {
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .widthIn(max = 720.dp),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            item {
+                PremiumSectionHeader(
+                    title = if (selectedSubTab == 0) strings.prayerTitle else strings.hijriCalendarTitle,
+                    isArabicUi = isArabicUi,
+                    trailing = {
+                        IconButton(onClick = onRefreshTimes) {
+                            Icon(Icons.Filled.Refresh, contentDescription = strings.retry)
+                        }
+                    }
+                )
+            }
+
+            item {
+                PrimaryTabRow(
+                    selectedTabIndex = selectedSubTab,
+                    containerColor = Color.Transparent
+                ) {
+                    Tab(
+                        selected = selectedSubTab == 0,
+                        onClick = { selectedSubTab = 0 },
+                        text = { Text(strings.prayerTitle, fontWeight = FontWeight.Bold) },
+                        icon = { Icon(Icons.Filled.Mosque, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                        modifier = Modifier.testTag("prayer_tab_times")
+                    )
+                    Tab(
+                        selected = selectedSubTab == 1,
+                        onClick = { selectedSubTab = 1 },
+                        text = { Text(strings.hijriCalendarTitle, fontWeight = FontWeight.Bold) },
+                        icon = { Icon(Icons.Filled.CalendarMonth, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                        modifier = Modifier.testTag("prayer_tab_hijri")
+                    )
+                }
+            }
+
+            if (selectedSubTab == 0) {
+                // Location controls: GPS button + Manual City picker
+                item {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        PremiumButton(
+                            text = strings.useGpsBtn,
+                            icon = Icons.Filled.MyLocation,
+                            style = PremiumButtonStyle.EMERALD_PRIMARY,
+                            isLoading = prayerState.isFetchingGps,
+                            onClick = {
+                                val hasCoarse = ContextCompat.checkSelfPermission(
+                                    context,
+                                    Manifest.permission.ACCESS_COARSE_LOCATION
+                                ) == PackageManager.PERMISSION_GRANTED
+                                if (hasCoarse) {
+                                    onRequestGpsLocation()
+                                } else {
+                                    locationPermissionLauncher.launch(
+                                        arrayOf(
+                                            Manifest.permission.ACCESS_COARSE_LOCATION,
+                                            Manifest.permission.ACCESS_FINE_LOCATION
+                                        )
+                                    )
+                                }
+                            },
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("prayer_gps_button")
+                        )
+
+                        PremiumButton(
+                            text = strings.chooseCityBtn,
+                            icon = Icons.Filled.LocationCity,
+                            style = PremiumButtonStyle.OUTLINED_GLASS,
+                            onClick = { showCityPicker = true },
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("prayer_city_picker_button")
+                        )
+                    }
+                }
+
+                prayerState.errorMessage?.let { err ->
+                    item {
+                        Text(
+                            text = err,
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                }
+
+                // Ramadan Iftar / Suhoor countdown & Taraweeh tracker (auto-activated during Ramadan)
+                if (isRamadan) {
+                    item {
+                        RamadanCompanionCard(
+                            prayerTimes = prayerState.prayerTimes,
+                            taraweehRakahs = settings.taraweehRakahsToday,
+                            strings = strings,
+                            isArabicUi = isArabicUi,
+                            onLogTaraweeh = onLogTaraweeh
+                        )
+                    }
+                }
+
+                // Next Prayer Countdown Hero Card (Large Gold Digits)
+                item {
+                    val pt = prayerState.prayerTimes
+                    PremiumGradientCard(isHighlighted = true) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = pt?.cityLabel ?: settings.prayerCityName,
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                    if (prayerState.isAutoDetectedLocation) {
+                                        Text(
+                                            text = if (isArabicUi) "موقع مكتشف تلقائياً" else "Auto-detected location",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
+                                Text(
+                                    text = if (isArabicUi) (pt?.hijriDateAr ?: "") else (pt?.hijriDateEn ?: ""),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.secondary
+                                )
+                            }
+
+                            Text(
+                                text = "${strings.nextPrayerLabel}: ${if (isArabicUi) prayerState.nextPrayerNameAr else prayerState.nextPrayerNameEn}",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold
+                            )
+
+                            Text(
+                                text = prayerState.countdownText,
+                                style = TextStyle(
+                                    fontFamily = CairoFontFamily,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 48.sp,
+                                    lineHeight = 56.sp,
+                                    fontFeatureSettings = "tnum"
+                                ),
+                                color = Color(0xFFDFB96B)
+                            )
+                        }
+                    }
+                }
+
+                // Prayer Times Table
+                item {
+                    val pt = prayerState.prayerTimes
+                    if (pt != null) {
+                        val rows = listOf(
+                            Triple("الفجر", "Fajr", pt.fajr),
+                            Triple("الشروق", "Sunrise", pt.sunrise),
+                            Triple("الظهر", "Dhuhr", pt.dhuhr),
+                            Triple("العصر", "Asr", pt.asr),
+                            Triple("المغرب", "Maghrib", pt.maghrib),
+                            Triple("العشاء", "Isha", pt.isha)
+                        )
+                        PremiumGradientCard(contentPadding = PaddingValues(14.dp)) {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                rows.forEach { (ar, en, time) ->
+                                    val isNext = en == prayerState.nextPrayerNameEn
+                                    Surface(
+                                        shape = RoundedCornerShape(14.dp),
+                                        color = if (isNext) {
+                                            MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.65f)
+                                        } else {
+                                            Color.Transparent
+                                        },
+                                        border = if (isNext) BorderStroke(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.55f)) else null
+                                    ) {
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(horizontal = 14.dp, vertical = 11.dp),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Text(
+                                                text = if (isArabicUi) ar else en,
+                                                style = MaterialTheme.typography.titleSmall,
+                                                fontWeight = if (isNext) FontWeight.ExtraBold else FontWeight.SemiBold
+                                            )
+                                            Text(
+                                                text = time,
+                                                style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
+                                                fontWeight = FontWeight.Bold,
+                                                color = if (isNext) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.primary
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Adhan Notifications & Sound Toggle
+                item {
+                    PremiumGradientCard {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Filled.NotificationsActive,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.secondary
+                                    )
+                                    Spacer(modifier = Modifier.width(12.dp))
+                                    Column {
+                                        Text(strings.adhanAlertsLabel, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                                        Text(
+                                            text = if (isArabicUi) "إشعار يومي عند دخول وقت كل صلاة" else "Daily notification when each prayer begins",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
+                                Switch(
+                                    checked = settings.adhanNotificationsEnabled,
+                                    onCheckedChange = { enable ->
+                                        if (enable && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                            val granted = ContextCompat.checkSelfPermission(
+                                                context,
+                                                Manifest.permission.POST_NOTIFICATIONS
+                                            ) == PackageManager.PERMISSION_GRANTED
+                                            if (granted) onToggleAdhan(true)
+                                            else notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                        } else {
+                                            onToggleAdhan(enable)
+                                        }
+                                    },
+                                    modifier = Modifier.testTag("adhan_notifications_switch")
+                                )
+                            }
+
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f))
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = strings.adhanSoundLabel,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.Medium,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Switch(
+                                    checked = settings.adhanSoundEnabled,
+                                    onCheckedChange = onToggleAdhanSound,
+                                    modifier = Modifier.testTag("prayer_adhan_sound_switch")
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // Qibla Compass
+                item {
+                    QiblaCompassCard(
+                        qiblaBearingDeg = prayerState.qiblaBearingDeg,
+                        deviceAzimuthDeg = deviceAzimuth,
+                        distanceKm = prayerState.distanceToMakkahKm,
+                        strings = strings,
+                        isArabicUi = isArabicUi
+                    )
+                }
+            } else {
+                // Hijri Calendar + Islamic Events
+                item {
+                    HijriCalendarSection(isArabicUi = isArabicUi)
+                }
+            }
+
+            item { Spacer(modifier = Modifier.height(92.dp)) }
+        }
+    }
+
+    if (showCityPicker) {
+        var cityFilter by remember { mutableStateOf("") }
+        val filteredCities = remember(cityFilter) {
+            val q = cityFilter.trim()
+            if (q.isEmpty()) PrayerLocationsCatalog.cities
+            else PrayerLocationsCatalog.cities.filter {
+                it.cityAr.contains(q) || it.cityEn.contains(q, ignoreCase = true) ||
+                    it.countryAr.contains(q) || it.countryEn.contains(q, ignoreCase = true)
+            }
+        }
+
+        ModalBottomSheet(
+            onDismissRequest = { showCityPicker = false },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp)
+                    .navigationBarsPadding()
+                    .padding(bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text(
+                    text = strings.chooseCityBtn,
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold
+                )
+                OutlinedTextField(
+                    value = cityFilter,
+                    onValueChange = { cityFilter = it },
+                    leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+                    placeholder = { Text(if (isArabicUi) "ابحث عن مدينة أو دولة..." else "Search city or country...") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(340.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    items(filteredCities) { city ->
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    onSelectCity(city)
+                                    showCityPicker = false
+                                }
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    text = if (isArabicUi) "${city.cityAr} — ${city.countryAr}" else "${city.cityEn}, ${city.countryEn}",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.Medium
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HijriCalendarSection(isArabicUi: Boolean) {
+    val todayCal = remember { Calendar.getInstance() }
+    val todayHijri = remember {
+        HijriCalendarHelper.gregorianToHijri(
+            todayCal.get(Calendar.YEAR),
+            todayCal.get(Calendar.MONTH) + 1,
+            todayCal.get(Calendar.DAY_OF_MONTH)
+        )
+    }
+
+    var viewYear by remember { mutableIntStateOf(todayHijri.year) }
+    var viewMonth by remember { mutableIntStateOf(todayHijri.month) }
+
+    val daysInMonth = HijriCalendarHelper.daysInHijriMonth(viewYear, viewMonth)
+    val startOffset = HijriCalendarHelper.startDayOfWeekForHijriMonth(viewYear, viewMonth)
+    val weekHeaders = if (isArabicUi) {
+        listOf("أح", "إث", "ثل", "أر", "خم", "جم", "سب")
+    } else {
+        listOf("Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat")
+    }
+
+    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        PremiumGradientCard(isHighlighted = true) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    IconButton(onClick = {
+                        if (viewMonth == 1) {
+                            viewMonth = 12
+                            viewYear--
+                        } else {
+                            viewMonth--
+                        }
+                    }) {
+                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "Previous month")
+                    }
+
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(
+                            text = if (isArabicUi) {
+                                "${HijriCalendarHelper.monthNameAr(viewMonth)} $viewYear هـ"
+                            } else {
+                                "${HijriCalendarHelper.monthNameEn(viewMonth)} $viewYear AH"
+                            },
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = MaterialTheme.colorScheme.secondary
+                        )
+                        Text(
+                            text = if (isArabicUi) {
+                                "اليوم: ${todayHijri.day} ${HijriCalendarHelper.monthNameAr(todayHijri.month)} ${todayHijri.year} هـ"
+                            } else {
+                                "Today: ${todayHijri.day} ${HijriCalendarHelper.monthNameEn(todayHijri.month)} ${todayHijri.year}"
+                            },
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+
+                    IconButton(onClick = {
+                        if (viewMonth == 12) {
+                            viewMonth = 1
+                            viewYear++
+                        } else {
+                            viewMonth++
+                        }
+                    }) {
+                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "Next month")
+                    }
+                }
+
+                // Weekday headers
+                Row(modifier = Modifier.fillMaxWidth()) {
+                    weekHeaders.forEach { header ->
+                        Text(
+                            text = header,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.secondary,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+
+                // Calendar cells grid
+                val totalCells = startOffset + daysInMonth
+                val rowsCount = (totalCells + 6) / 7
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    for (r in 0 until rowsCount) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            for (c in 0 until 7) {
+                                val cellIndex = r * 7 + c
+                                val dayNum = cellIndex - startOffset + 1
+                                if (dayNum in 1..daysInMonth) {
+                                    val isToday = viewYear == todayHijri.year && viewMonth == todayHijri.month && dayNum == todayHijri.day
+                                    val isWhiteDay = dayNum in 13..15
+                                    val hasEvent = HijriCalendarHelper.islamicEvents.any {
+                                        it.hijriMonth == viewMonth && it.hijriDay == dayNum
+                                    }
+
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .aspectRatio(1f)
+                                            .clip(RoundedCornerShape(10.dp))
+                                            .background(
+                                                when {
+                                                    isToday -> Color(0xFFDFB96B)
+                                                    hasEvent -> MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)
+                                                    isWhiteDay -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f)
+                                                    else -> Color.Transparent
+                                                }
+                                            ),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                            Text(
+                                                text = dayNum.toString(),
+                                                style = MaterialTheme.typography.labelMedium,
+                                                fontWeight = if (isToday || hasEvent) FontWeight.ExtraBold else FontWeight.Medium,
+                                                color = if (isToday) Color(0xFF1A1304) else MaterialTheme.colorScheme.onSurface
+                                            )
+                                            if (isWhiteDay || hasEvent) {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .size(4.dp)
+                                                        .clip(CircleShape)
+                                                        .background(
+                                                            if (hasEvent) MaterialTheme.colorScheme.primary
+                                                            else MaterialTheme.colorScheme.secondary
+                                                        )
+                                                )
+                                            }
+                                        }
+                                    }
+                                } else {
+                                    Spacer(modifier = Modifier.weight(1f))
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Text(
+                    text = if (isArabicUi) {
+                        "• الأيام البيض (١٣، ١٤، ١٥)   • مناسبة إسلامية"
+                    } else {
+                        "• White Days (13, 14, 15)   • Islamic Event"
+                    },
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+
+        PremiumSectionHeader(
+            title = if (isArabicUi) "المناسبات الإسلامية السنوية" else "Islamic Events & Milestones",
+            isArabicUi = isArabicUi
+        )
+
+        HijriCalendarHelper.islamicEvents.forEach { ev ->
+            val isThisMonth = ev.hijriMonth == viewMonth
+            PremiumGradientCard(isHighlighted = isThisMonth) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.secondaryContainer
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Text(
+                                text = ev.hijriDay.toString(),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = MaterialTheme.colorScheme.secondary
+                            )
+                            Text(
+                                text = if (isArabicUi) HijriCalendarHelper.monthNameAr(ev.hijriMonth) else HijriCalendarHelper.monthNameEn(ev.hijriMonth),
+                                style = MaterialTheme.typography.labelSmall
+                            )
+                        }
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = if (isArabicUi) ev.titleAr else ev.titleEn,
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = if (isArabicUi) ev.descAr else ev.descEn,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun QiblaCompassCard(
+    qiblaBearingDeg: Double,
+    deviceAzimuthDeg: Float,
+    distanceKm: Int,
+    strings: AppStrings,
+    isArabicUi: Boolean
+) {
+    val needleAngle = (qiblaBearingDeg.toFloat() - deviceAzimuthDeg + 360f) % 360f
+    val isFacingQibla = abs(((needleAngle + 180f) % 360f) - 180f) <= 8f
+    val primary = MaterialTheme.colorScheme.primary
+    val gold = MaterialTheme.colorScheme.secondary
+    val outline = MaterialTheme.colorScheme.outline
+
+    PremiumGradientCard(isHighlighted = isFacingQibla) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Text(
+                text = strings.qiblaCompassTitle,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold
+            )
+
+            Box(
+                modifier = Modifier.size(200.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val r = size.minDimension / 2f
+                    val center = Offset(size.width / 2f, size.height / 2f)
+
+                    drawCircle(
+                        color = outline.copy(alpha = 0.5f),
+                        radius = r - 6.dp.toPx(),
+                        style = Stroke(width = 2.dp.toPx())
+                    )
+                    drawCircle(
+                        color = primary.copy(alpha = 0.1f),
+                        radius = r - 14.dp.toPx()
+                    )
+
+                    rotate(degrees = -deviceAzimuthDeg, pivot = center) {
+                        for (deg in 0 until 360 step 30) {
+                            rotate(degrees = deg.toFloat(), pivot = center) {
+                                val tickLen = if (deg % 90 == 0) 14.dp.toPx() else 7.dp.toPx()
+                                drawLine(
+                                    color = if (deg == 0) Color(0xFFE11D48) else outline,
+                                    start = Offset(center.x, center.y - r + 8.dp.toPx()),
+                                    end = Offset(center.x, center.y - r + 8.dp.toPx() + tickLen),
+                                    strokeWidth = if (deg % 90 == 0) 3.dp.toPx() else 1.5.dp.toPx()
+                                )
+                            }
+                        }
+                    }
+
+                    rotate(degrees = needleAngle, pivot = center) {
+                        val arrow = Path().apply {
+                            moveTo(center.x, center.y - r + 24.dp.toPx())
+                            lineTo(center.x - 12.dp.toPx(), center.y + 12.dp.toPx())
+                            lineTo(center.x, center.y + 2.dp.toPx())
+                            lineTo(center.x + 12.dp.toPx(), center.y + 12.dp.toPx())
+                            close()
+                        }
+                        drawPath(
+                            path = arrow,
+                            color = if (isFacingQibla) Color(0xFF10B981) else gold
+                        )
+                        drawRect(
+                            color = Color(0xFF1B1B1B),
+                            topLeft = Offset(center.x - 7.dp.toPx(), center.y - r + 10.dp.toPx()),
+                            size = androidx.compose.ui.geometry.Size(14.dp.toPx(), 14.dp.toPx())
+                        )
+                        drawLine(
+                            color = gold,
+                            start = Offset(center.x - 7.dp.toPx(), center.y - r + 15.dp.toPx()),
+                            end = Offset(center.x + 7.dp.toPx(), center.y - r + 15.dp.toPx()),
+                            strokeWidth = 2.dp.toPx()
+                        )
+                    }
+
+                    drawCircle(color = primary, radius = 6.dp.toPx(), center = center)
+                }
+            }
+
+            Text(
+                text = if (isArabicUi) {
+                    "زاوية القبلة: ${qiblaBearingDeg.roundToInt()}°" + if (isFacingQibla) " • أنت متجه نحو القبلة" else ""
+                } else {
+                    "Qibla Bearing: ${qiblaBearingDeg.roundToInt()}°" + if (isFacingQibla) " • Aligned with Qibla" else ""
+                },
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                color = if (isFacingQibla) Color(0xFF10B981) else MaterialTheme.colorScheme.secondary
+            )
+            Text(
+                text = "${strings.distanceToMakkahLabel}: $distanceKm km",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
