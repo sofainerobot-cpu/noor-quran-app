@@ -387,6 +387,11 @@ class QuranViewModel(application: Application) : AndroidViewModel(application) {
             val currentSettings = settings.value
             prefs.updateLastRead(surahNumber, clampedAyah)
             loadSurah(surahNumber, currentSettings)
+            // Warm the first ayahs so tapping play starts instantly (local file).
+            launch { repository.prefetchAyahAudio(currentSettings.reciterEdition, surahNumber, clampedAyah) }
+            if (clampedAyah < surah.ayahCount) {
+                launch { repository.prefetchAyahAudio(currentSettings.reciterEdition, surahNumber, clampedAyah + 1) }
+            }
             if (surahNumber < 114) {
                 repository.prefetchSurah(surahNumber + 1, currentSettings)
             }

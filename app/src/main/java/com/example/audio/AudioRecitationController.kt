@@ -66,7 +66,7 @@ class AudioRecitationController(
     private var pauseDelayJob: Job? = null
     private var prepareTimeoutJob: Job? = null
     private var playbackGeneration = 0L
-    private var pendingPrefetch: Triple<String, Int, Int>? = null
+    private var pendingPrefetch: List<Triple<String, Int, Int>> = emptyList()
 
     fun playAyah(
         surahNumber: Int,
@@ -152,11 +152,18 @@ class AudioRecitationController(
         onAyahAdvanced(surahNumber, clampedAyah)
 
         if (!useFullSurah) {
-            val nextAyah = if (clampedAyah < surah.ayahCount) clampedAyah + 1 else 1
-            val nextSurah = if (clampedAyah < surah.ayahCount) surahNumber else (surahNumber + 1).coerceAtMost(114)
             // Defer: prefetching now steals the weak connection from the
-            // ayah the user is waiting for. Fired from onPrepared instead.
-            pendingPrefetch = Triple(reciterId, nextSurah, nextAyah)
+            // ayah the user is waiting for. Fired from onPrepared instead:
+            // current ayah (instant replay) + next 3 (gapless advance).
+            pendingPrefetch = buildList {
+                add(Triple(reciterId, surahNumber, clampedAyah))
+                var sNum = surahNumber; var aNum = clampedAyah
+                repeat(3) {
+                    val count = QuranCatalog.getSurah(sNum).ayahCount
+                    if (aNum < count) aNum++ else { sNum = (sNum + 1).coerceAtMost(114); aNum = 1 }
+                    add(Triple(reciterId, sNum, aNum))
+                }
+            }
         }
 
         val initialSeekFraction = if (useFullSurah && clampedAyah > 1) {
@@ -455,8 +462,8 @@ class AudioRecitationController(
                     durationMs = dur
                 )
                 startProgressTicker()
-                pendingPrefetch?.let { (r, s, a) -> onPrefetchNext?.invoke(r, s, a) }
-                pendingPrefetch = null
+                pendingPrefetch.forEach { (r, s, a) -> onPrefetchNext?.invoke(r, s, a) }
+                pendingPrefetch = emptyList()
             }
             setOnCompletionListener {
                 if (generation == playbackGeneration) {
@@ -481,7 +488,7 @@ class AudioRecitationController(
         // instead of spinning forever.
         if (candidate.source.startsWith("http")) {
             prepareTimeoutJob = scope.launch {
-                delay(if (candidate.isFullSurah) 20000 else 12000)
+                delay(if (candidate.isFullSurah) 10000 else 6000)
                 if (generation == playbackGeneration && _state.value.isBuffering) {
                     tryFallback()
                 }
