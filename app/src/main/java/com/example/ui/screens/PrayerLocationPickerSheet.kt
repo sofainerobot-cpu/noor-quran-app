@@ -340,7 +340,7 @@ fun PrayerLocationPickerSheet(
 private fun EmptyNote(isArabicUi: Boolean) {
     Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
         Text(
-            if (isArabicUi) "ما لقينا حتى نتيجة — جرّب كتابة أخرى" else "No results — try another spelling",
+            if (isArabicUi) "لا توجد نتائج — جرّب كتابة أخرى" else "No results — try another spelling",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )

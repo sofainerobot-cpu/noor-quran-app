@@ -207,9 +207,9 @@ fun AdhanVoicePicker(
                     )
                     val status = when {
                         downloadingId == voice.id ->
-                            if (isArabicUi) "يتحمّل للتشغيل بلا إنترنت…" else "Downloading for offline playback…"
+                            if (isArabicUi) "جارٍ التنزيل للتشغيل دون إنترنت…" else "Downloading for offline playback…"
                         voice.id in downloadedIds ->
-                            if (isArabicUi) "محمّل — يخدم بلا إنترنت" else "Downloaded — works offline"
+                            if (isArabicUi) "تم التنزيل — يعمل دون إنترنت" else "Downloaded — works offline"
                         selected ->
                             if (isArabicUi) "المختار" else "Selected"
                         else -> null

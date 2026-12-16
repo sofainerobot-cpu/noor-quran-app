@@ -127,10 +127,10 @@ object AppUpdateChecker {
         val notification = NotificationCompat.Builder(context, NOTIF_CHANNEL)
             .setSmallIcon(com.example.R.mipmap.ic_launcher)
             .setContentTitle("تحديث جديد لنور القرآن 🌙")
-            .setContentText("النسخة ${update.versionName} واجدة — اضغط باش تحدّث داخل التطبيق")
+            .setContentText("النسخة ${update.versionName} متاحة — اضغط للتحديث داخل التطبيق")
             .setStyle(
                 NotificationCompat.BigTextStyle()
-                    .bigText("النسخة ${update.versionName} من تطبيق نور القرآن واجدة. اضغط هنا باش يتحمّل التحديث داخل التطبيق ويتثبت مباشرة.")
+                    .bigText("النسخة ${update.versionName} من تطبيق نور القرآن متاحة. اضغط هنا لتنزيل التحديث داخل التطبيق وتثبيته مباشرة.")
             )
             .setContentIntent(pending)
             .setAutoCancel(true)

@@ -582,15 +582,15 @@ fun QuranAppRoot(
                                 Text(
                                     when {
                                         needPermission -> if (isArabicUi)
-                                            "اسمح للتطبيق يثبّت التحديثات من الإعدادات، ومن بعد اضغط «تثبيت الآن»."
+                                            "اسمح للتطبيق بتثبيت التحديثات من الإعدادات، ثم اضغط «تثبيت الآن»."
                                         else "Allow this app to install updates in settings, then tap Install now."
                                         updateError -> if (isArabicUi)
-                                            "ما قدرناش نحمّلو التحديث. تأكد من الكنكسيو وعاود."
+                                            "تعذّر تنزيل التحديث. تحقق من الاتصال وحاول مجددًا."
                                         else "Download failed. Check your connection and retry."
-                                        downloading -> if (isArabicUi) "راه يتحمّل التحديث داخل التطبيق…"
+                                        downloading -> if (isArabicUi) "جارٍ تنزيل التحديث داخل التطبيق…"
                                         else "Downloading the update inside the app…"
                                         else -> if (isArabicUi)
-                                            "يتحمّل هنا قدامك ويتثبت مباشرة، بلا ما تروح حتى بلاصة."
+                                            "سيتم تنزيله هنا أمامك وتثبيته مباشرة، دون مغادرة التطبيق."
                                         else "It downloads right here and installs directly."
                                     },
                                     style = MaterialTheme.typography.bodyMedium,
@@ -607,7 +607,7 @@ fun QuranAppRoot(
                                             .padding(14.dp)
                                     ) {
                                         Text(
-                                            if (isArabicUi) "واش جديد في هذا التحديث؟" else "What's new in this update?",
+                                            if (isArabicUi) "ما الجديد في هذا التحديث؟" else "What's new in this update?",
                                             style = MaterialTheme.typography.titleSmall,
                                             fontWeight = FontWeight.Bold,
                                             color = MaterialTheme.colorScheme.primary
@@ -712,9 +712,9 @@ fun QuranAppRoot(
                                 ) {
                                     Text(
                                         when {
-                                            downloading -> if (isArabicUi) "راه يتحمّل…" else "Downloading…"
+                                            downloading -> if (isArabicUi) "جارٍ التنزيل…" else "Downloading…"
                                             downloadedFile != null -> if (isArabicUi) "تثبيت الآن" else "Install now"
-                                            updateError -> if (isArabicUi) "عاود التحميل" else "Retry"
+                                            updateError -> if (isArabicUi) "إعادة التنزيل" else "Retry"
                                             else -> if (isArabicUi) "تحديث الآن" else "Update now"
                                         },
                                         fontWeight = FontWeight.Bold

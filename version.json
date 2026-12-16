@@ -1,15 +1,13 @@
 {
-  "versionCode": 9,
-  "versionName": "1.8",
+  "versionCode": 10,
+  "versionName": "1.9",
   "apk": "https://github.com/sofainerobot-cpu/noor-quran-app/releases/download/apk-latest/noor-quran.apk",
   "notes": [
-    "التحديث ولى يتحمّل داخل التطبيق مباشرة",
-    "بطاقة تحديث جديدة: دائرة تقدّم، نسبة، سرعة التحميل وحجم التحديث",
-    "إصلاح العدّاد والأذان: ما يوليش بالناقص ويأذّن في وقتو"
+    "أصبحت لغة التطبيق العربية بالفصحى في جميع الشاشات والإشعارات",
+    "بقيت اللغة الإنجليزية كما هي دون تغيير"
   ],
   "notesEn": [
-    "Updates now download inside the app directly",
-    "New update card: circular progress, percentage, speed and size",
-    "Fixed prayer countdown and adhan timing"
+    "Arabic language is now formal Arabic (Fusha) throughout the app",
+    "English language remains unchanged"
   ]
 }

@@ -697,24 +697,24 @@ fun SettingsSheet(
                                 val update = com.example.update.AppUpdateChecker.check(ctx, force = true)
                                 if (update != null) {
                                     updateStatus = if (isArabicUi)
-                                        "كاين نسخة جديدة ${update.versionName} — راه يتحمّل هنا…"
+                                        "توجد نسخة جديدة ${update.versionName} — جارٍ تنزيلها هنا…"
                                     else "Version ${update.versionName} available — downloading here…"
                                     runCatching {
                                         com.example.update.AppUpdateChecker.downloadApk(ctx, update) { pr ->
-                                            updateStatus = (if (isArabicUi) "راه يتحمّل التحديث… " else "Downloading update… ") +
+                                            updateStatus = (if (isArabicUi) "جارٍ تنزيل التحديث… " else "Downloading update… ") +
                                                 (pr.fraction?.let { (it * 100).toInt().toString() + "%" } ?: "")
                                         }
                                     }.onSuccess { file ->
                                         when (com.example.update.AppUpdateChecker.installApk(ctx, file)) {
                                             com.example.update.AppUpdateChecker.InstallResult.NEED_PERMISSION ->
-                                                updateStatus = if (isArabicUi) "اسمح بالتثبيت من الإعدادات وعاود اضغط" else "Allow installs in settings, then tap again"
+                                                updateStatus = if (isArabicUi) "اسمح بالتثبيت من الإعدادات ثم اضغط مجددًا" else "Allow installs in settings, then tap again"
                                             com.example.update.AppUpdateChecker.InstallResult.STARTED ->
-                                                updateStatus = if (isArabicUi) "كمّل التحميل ✅ راه يتثبت" else "Downloaded ✅ installing"
+                                                updateStatus = if (isArabicUi) "اكتمل التنزيل ✅ جارٍ التثبيت" else "Downloaded ✅ installing"
                                             com.example.update.AppUpdateChecker.InstallResult.FAILED ->
-                                                updateStatus = if (isArabicUi) "ما قدرناش نبداو التثبيت" else "Could not start install"
+                                                updateStatus = if (isArabicUi) "تعذّر بدء التثبيت" else "Could not start install"
                                         }
                                     }.onFailure {
-                                        updateStatus = if (isArabicUi) "فشل التحميل، تأكد من الكنكسيو وعاود" else "Download failed, check connection and retry"
+                                        updateStatus = if (isArabicUi) "فشل التنزيل، تحقق من الاتصال وحاول مجددًا" else "Download failed, check connection and retry"
                                     }
                                     checking = false
                                 } else {
