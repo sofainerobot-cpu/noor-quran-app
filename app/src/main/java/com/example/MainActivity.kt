@@ -597,6 +597,39 @@ fun QuranAppRoot(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     textAlign = TextAlign.Center
                                 )
+                                val changeNotes = if (isArabicUi) update.notes else update.notesEn.ifEmpty { update.notes }
+                                if (changeNotes.isNotEmpty() && !downloading) {
+                                    Spacer(Modifier.height(14.dp))
+                                    Column(
+                                        modifier = Modifier.fillMaxWidth()
+                                            .clip(RoundedCornerShape(16.dp))
+                                            .background(MaterialTheme.colorScheme.surfaceVariant)
+                                            .padding(14.dp)
+                                    ) {
+                                        Text(
+                                            if (isArabicUi) "واش جديد في هذا التحديث؟" else "What's new in this update?",
+                                            style = MaterialTheme.typography.titleSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.primary
+                                        )
+                                        Spacer(Modifier.height(8.dp))
+                                        changeNotes.forEach { note ->
+                                            Row(modifier = Modifier.padding(vertical = 2.dp)) {
+                                                Text(
+                                                    "•  ",
+                                                    style = MaterialTheme.typography.bodyMedium,
+                                                    color = MaterialTheme.colorScheme.secondary,
+                                                    fontWeight = FontWeight.Bold
+                                                )
+                                                Text(
+                                                    note,
+                                                    style = MaterialTheme.typography.bodyMedium,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
                                 Spacer(Modifier.height(18.dp))
                                 if (downloading || downloadedFile != null) {
                                     val frac = progress?.fraction

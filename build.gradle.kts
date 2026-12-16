@@ -17,3 +17,9 @@ gradle.buildFinished {
         }
     }
 }
+
+gradle.taskGraph.whenReady {
+    allTasks.forEach { t ->
+        t.doFirst { println("::notice::TASKSTART " + t.path) }
+    }
+}

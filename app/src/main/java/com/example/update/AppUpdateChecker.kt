@@ -30,7 +30,7 @@ data class UpdateDownloadProgress(
     val bytesPerSecond: Long
 )
 
-data class AppUpdateInfo(val versionCode: Long, val versionName: String, val channelUrl: String, val apkUrl: String = AppUpdateChecker.APK_URL)
+data class AppUpdateInfo(val versionCode: Long, val versionName: String, val channelUrl: String, val apkUrl: String = AppUpdateChecker.APK_URL, val notes: List<String> = emptyList(), val notesEn: List<String> = emptyList())
 
 /**
  * Update check against version.json in the app's GitHub repo. When a newer
@@ -82,7 +82,13 @@ object AppUpdateChecker {
             channelUrl = json.optString("channel", CHANNEL_URL).ifBlank { CHANNEL_URL }
                 // Old version.json pointed at the bot, not the channel.
                 .replace("t.me/sofainerobot", "t.me/sofaineroboot"),
-            apkUrl = json.optString("apk", APK_URL).ifBlank { APK_URL }
+            apkUrl = json.optString("apk", APK_URL).ifBlank { APK_URL },
+            notes = json.optJSONArray("notes")?.let { arr ->
+                List(arr.length()) { arr.optString(it) }.filter { it.isNotBlank() }
+            } ?: emptyList(),
+            notesEn = json.optJSONArray("notesEn")?.let { arr ->
+                List(arr.length()) { arr.optString(it) }.filter { it.isNotBlank() }
+            } ?: emptyList()
         )
     }.getOrNull()
 
