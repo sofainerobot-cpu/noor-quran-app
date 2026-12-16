@@ -66,6 +66,7 @@ class AudioRecitationController(
     private var pauseDelayJob: Job? = null
     private var prepareTimeoutJob: Job? = null
     private var playbackGeneration = 0L
+    private var pendingPrefetch: Triple<String, Int, Int>? = null
 
     fun playAyah(
         surahNumber: Int,
@@ -153,10 +154,9 @@ class AudioRecitationController(
         if (!useFullSurah) {
             val nextAyah = if (clampedAyah < surah.ayahCount) clampedAyah + 1 else 1
             val nextSurah = if (clampedAyah < surah.ayahCount) surahNumber else (surahNumber + 1).coerceAtMost(114)
-            onPrefetchNext?.invoke(reciterId, nextSurah, nextAyah)
-            if (clampedAyah + 2 <= surah.ayahCount) {
-                onPrefetchNext?.invoke(reciterId, surahNumber, clampedAyah + 2)
-            }
+            // Defer: prefetching now steals the weak connection from the
+            // ayah the user is waiting for. Fired from onPrepared instead.
+            pendingPrefetch = Triple(reciterId, nextSurah, nextAyah)
         }
 
         val initialSeekFraction = if (useFullSurah && clampedAyah > 1) {
@@ -181,7 +181,7 @@ class AudioRecitationController(
         val list = mutableListOf<AudioSourceCandidate>()
         if (preferFullSurah) {
             localFullSurahProvider?.invoke(reciterId, surahNumber)?.let { f ->
-                if (f.exists() && f.length() > 0L) {
+                if (f.exists() && f.length() > 8192L) {
                     list.add(AudioSourceCandidate(f.absolutePath, isFullSurah = true))
                 }
             }
@@ -191,11 +191,11 @@ class AudioRecitationController(
         }
 
         val localAyah = localFileProvider(reciterId, surahNumber, ayahNumber)
-        if (localAyah.exists() && localAyah.length() > 0L) {
+        if (localAyah.exists() && localAyah.length() > 8192L) {
             list.add(AudioSourceCandidate(localAyah.absolutePath, isFullSurah = false))
         }
         cachedStreamProvider?.invoke(reciterId, surahNumber, ayahNumber)?.let { cf ->
-            if (cf.exists() && cf.length() > 0L) {
+            if (cf.exists() && cf.length() > 8192L) {
                 list.add(AudioSourceCandidate(cf.absolutePath, isFullSurah = false))
             }
         }
@@ -409,6 +409,10 @@ class AudioRecitationController(
         fun tryFallback() {
             if (handledFailure || generation != playbackGeneration) return
             handledFailure = true
+            // Corrupt/truncated local file: delete so it never blocks again
+            if (!candidate.source.startsWith("http")) {
+                runCatching { File(candidate.source).delete() }
+            }
             startCandidateMediaPlayer(
                 generation = generation,
                 candidates = candidates,
@@ -451,6 +455,8 @@ class AudioRecitationController(
                     durationMs = dur
                 )
                 startProgressTicker()
+                pendingPrefetch?.let { (r, s, a) -> onPrefetchNext?.invoke(r, s, a) }
+                pendingPrefetch = null
             }
             setOnCompletionListener {
                 if (generation == playbackGeneration) {
@@ -464,20 +470,18 @@ class AudioRecitationController(
         }
         mediaPlayer = player
 
-        scope.launch(Dispatchers.IO) {
-            runCatching {
-                player.setDataSource(candidate.source)
-                player.prepareAsync()
-            }.onFailure {
-                tryFallback()
-            }
+        runCatching {
+            player.setDataSource(candidate.source)
+            player.prepareAsync()
+        }.onFailure {
+            tryFallback()
         }
-        // Remote source that does not start within 3s (weak connection,
+        // Remote source that does not start in time (weak connection,
         // huge full-surah file) -> fall back to the next, lighter source
         // instead of spinning forever.
         if (candidate.source.startsWith("http")) {
             prepareTimeoutJob = scope.launch {
-                delay(3000)
+                delay(if (candidate.isFullSurah) 20000 else 12000)
                 if (generation == playbackGeneration && _state.value.isBuffering) {
                     tryFallback()
                 }

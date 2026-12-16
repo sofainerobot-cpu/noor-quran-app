@@ -274,12 +274,9 @@ object QuranCatalog {
             }
             val cdn = reciter.cdnEditionId
             if (!cdn.isNullOrBlank()) {
-                // 64kbps first: starts roughly twice as fast on weak
-                // connections; recitation stays clear.
-                add("https://cdn.islamic.network/quran/audio-surah/64/$cdn/$surahNumber.mp3")
-                if (reciter.cdnBitrate != 64) {
-                    add("https://cdn.islamic.network/quran/audio-surah/${reciter.cdnBitrate}/$cdn/$surahNumber.mp3")
-                }
+                // NOTE: audio-surah/64 returns 403 on the CDN (verified);
+                // use the edition bitrate (128) which works.
+                add("https://cdn.islamic.network/quran/audio-surah/${reciter.cdnBitrate}/$cdn/$surahNumber.mp3")
             }
         }
     }
