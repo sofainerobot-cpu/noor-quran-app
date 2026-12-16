@@ -350,6 +350,7 @@ fun QuranAppRoot(
                                     onSelectCity = { city -> viewModel.selectManualCity(city) },
                                     onRefreshTimes = { viewModel.refreshCurrentPrayerTimes() },
                                     onToggleAdhan = { enabled -> viewModel.setAdhanNotificationsEnabled(enabled) },
+                                    onToggleCountdownNotification = { enabled -> viewModel.setCountdownNotificationEnabled(enabled) },
                                     onToggleAdhanSound = { enabled -> viewModel.setAdhanSound(enabled) },
                                     onAdhanVoiceChange = { voiceId -> viewModel.setAdhanVoice(voiceId) },
                                     onLogTaraweeh = { rakahs -> viewModel.logTaraweehRakahs(rakahs) }

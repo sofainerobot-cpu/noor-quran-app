@@ -71,6 +71,7 @@ data class UserSettings(
     val prayerLongitude: Double = 0.0,
     val isGpsLocation: Boolean = false,
     val adhanNotificationsEnabled: Boolean = false,
+    val countdownNotificationEnabled: Boolean = false,
     // Ramadan Taraweeh tracker (0..20 rakahs)
     val taraweehRakahsToday: Int = 0,
     // Tasbih digital counter
@@ -134,6 +135,7 @@ class UserPreferencesRepository(private val context: Context) {
         val PRAYER_LON = doublePreferencesKey("prayer_lon")
         val IS_GPS_LOCATION = booleanPreferencesKey("is_gps_location")
         val ADHAN_NOTIFICATIONS = booleanPreferencesKey("adhan_notifications")
+        val COUNTDOWN_NOTIFICATION = booleanPreferencesKey("countdown_notification")
 
         val TARAWEEH_RAKAHS = intPreferencesKey("taraweeh_rakahs")
         val TARAWEEH_LAST_DATE = stringPreferencesKey("taraweeh_last_date")
@@ -233,6 +235,7 @@ class UserPreferencesRepository(private val context: Context) {
             prayerLongitude = if (hasSavedLocation) (prefs[Keys.PRAYER_LON] ?: fallbackCity.longitude) else fallbackCity.longitude,
             isGpsLocation = prefs[Keys.IS_GPS_LOCATION] ?: false,
             adhanNotificationsEnabled = prefs[Keys.ADHAN_NOTIFICATIONS] ?: false,
+            countdownNotificationEnabled = prefs[Keys.COUNTDOWN_NOTIFICATION] ?: false,
             taraweehRakahsToday = taraweehToday,
             tasbihCount = prefs[Keys.TASBIH_COUNT] ?: 0,
             tasbihTarget = prefs[Keys.TASBIH_TARGET] ?: 33,
@@ -369,6 +372,10 @@ class UserPreferencesRepository(private val context: Context) {
 
     suspend fun setAdhanNotificationsEnabled(enabled: Boolean) {
         context.dataStore.edit { it[Keys.ADHAN_NOTIFICATIONS] = enabled }
+    }
+
+    suspend fun setCountdownNotificationEnabled(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.COUNTDOWN_NOTIFICATION] = enabled }
     }
 
     // --- Tasbih ---

@@ -112,6 +112,7 @@ fun PrayerScreen(
     onSelectCity: (CityOption) -> Unit,
     onRefreshTimes: () -> Unit,
     onToggleAdhan: (Boolean) -> Unit,
+    onToggleCountdownNotification: (Boolean) -> Unit = {},
     onToggleAdhanSound: (Boolean) -> Unit,
     onAdhanVoiceChange: (String) -> Unit,
     onLogTaraweeh: (Int) -> Unit,
@@ -142,10 +143,14 @@ fun PrayerScreen(
         }
     }
 
+    var pendingNotifAction by androidx.compose.runtime.remember {
+        androidx.compose.runtime.mutableStateOf<((Boolean) -> Unit)?>(null)
+    }
     val notifPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { granted ->
-        onToggleAdhan(granted)
+        (pendingNotifAction ?: onToggleAdhan)(granted)
+        pendingNotifAction = null
     }
 
     Box(
@@ -417,6 +422,43 @@ fun PrayerScreen(
                                         }
                                     },
                                     modifier = Modifier.testTag("adhan_notifications_switch")
+                                )
+                            }
+
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f))
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = if (isArabicUi) "إشعار ثابت: الوقت المتبقي للصلاة" else "Persistent notification: time to next prayer",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.Medium
+                                    )
+                                    Text(
+                                        text = if (isArabicUi) "يبقى في الإشعارات ويعدّ تنازليًا للصلاة القادمة" else "Stays in notifications, counting down to the next prayer",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                Switch(
+                                    checked = settings.countdownNotificationEnabled,
+                                    onCheckedChange = { enable ->
+                                        if (enable && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                            val granted = ContextCompat.checkSelfPermission(
+                                                context,
+                                                Manifest.permission.POST_NOTIFICATIONS
+                                            ) == PackageManager.PERMISSION_GRANTED
+                                            if (granted) onToggleCountdownNotification(true)
+                                            else { pendingNotifAction = onToggleCountdownNotification; notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) }
+                                        } else {
+                                            onToggleCountdownNotification(enable)
+                                        }
+                                    },
+                                    modifier = Modifier.testTag("countdown_notification_switch")
                                 )
                             }
 

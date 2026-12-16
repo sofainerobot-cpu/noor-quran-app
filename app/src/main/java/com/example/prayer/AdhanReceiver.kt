@@ -52,7 +52,9 @@ class AdhanReceiver : BroadcastReceiver() {
             .setContentText("حيّ على الصلاة — $prayerTime")
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setAutoCancel(true)
-            .setSilent(true)
+            .setVibrate(longArrayOf(0, 400, 200, 400))
+            .setFullScreenIntent(pending, true)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setContentIntent(pending)
 
         manager.notify(notifId, builder.build())

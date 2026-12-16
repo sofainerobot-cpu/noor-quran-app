@@ -890,6 +890,20 @@ class QuranViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    private var lastCountdownNotifKey = ""
+
+    fun setCountdownNotificationEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            prefs.setCountdownNotificationEnabled(enabled)
+            lastCountdownNotifKey = ""
+            if (enabled) {
+                updateNextPrayerCountdown()
+            } else {
+                com.example.prayer.PrayerCountdownNotification.cancel(getApplication())
+            }
+        }
+    }
+
     fun setAdhanNotificationsEnabled(enabled: Boolean) {
         viewModelScope.launch {
             prefs.setAdhanNotificationsEnabled(enabled)
@@ -950,6 +964,20 @@ class QuranViewModel(application: Application) : AndroidViewModel(application) {
         val countdown = String.format(Locale.US, "%02d:%02d:%02d", hrs, mins, secs)
 
         _prayerCountdownText.value = countdown
+
+        if (settings.value.countdownNotificationEnabled) {
+            val key = "${chosen.en}|${diffSec / 60}"
+            if (key != lastCountdownNotifKey) {
+                lastCountdownNotifKey = key
+                com.example.prayer.PrayerCountdownNotification.show(
+                    getApplication(),
+                    chosen.ar,
+                    chosen.en,
+                    System.currentTimeMillis() + diffSec * 1000L,
+                    settings.value.appLanguage == AppLanguage.ARABIC
+                )
+            }
+        }
         val currentPrayer = _prayerState.value
         if (currentPrayer.nextPrayerNameEn != chosen.en) {
             _prayerState.update {

@@ -65,7 +65,11 @@ class AdhanPlaybackService : Service() {
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setContentIntent(launchPending)
-            .setSilent(true)
+            // Heads-up banner from the top with a stop button: high
+            // priority + vibration + full-screen intent (not silent).
+            .setVibrate(longArrayOf(0, 400, 200, 400))
+            .setFullScreenIntent(launchPending, true)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setOngoing(true)
             .addAction(0, "إيقاف الأذان", stopPending)
             .build()
