@@ -387,8 +387,7 @@ fun TafsirBottomSheet(
         onDismissRequest = { /* only the close button dismisses */ },
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true, confirmValueChange = { it != SheetValue.Hidden }),
         properties = ModalBottomSheetProperties(
-            shouldDismissOnBackPress = false,
-            shouldDismissOnClickOutside = false
+            shouldDismissOnBackPress = false
         )
     ) {
         Column(
@@ -466,8 +465,7 @@ fun MushafAyahActionSheet(
         onDismissRequest = { /* only the close button dismisses */ },
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true, confirmValueChange = { it != SheetValue.Hidden }),
         properties = ModalBottomSheetProperties(
-            shouldDismissOnBackPress = false,
-            shouldDismissOnClickOutside = false
+            shouldDismissOnBackPress = false
         )
     ) {
         Column(

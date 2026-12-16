@@ -157,8 +157,7 @@ fun PrayerLocationPickerSheet(
         onDismissRequest = { /* only the close button dismisses */ },
         sheetState = sheetState,
         properties = ModalBottomSheetProperties(
-            shouldDismissOnBackPress = false,
-            shouldDismissOnClickOutside = false
+            shouldDismissOnBackPress = false
         )
     ) {
         Column(
