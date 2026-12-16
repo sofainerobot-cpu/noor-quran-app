@@ -16,6 +16,8 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.RadioButtonUnchecked
 import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -56,6 +58,7 @@ fun AdhanVoicePicker(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var playingId by remember { mutableStateOf<String?>(null) }
+    var expanded by remember { mutableStateOf(false) }
     var loadingId by remember { mutableStateOf<String?>(null) }
     var downloadingId by remember { mutableStateOf<String?>(null) }
     var downloadedIds by remember {
@@ -145,13 +148,46 @@ fun AdhanVoicePicker(
     }
 
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(
-            text = if (isArabicUi) "صوت الأذان — اختر المؤذن" else "Adhan voice — choose the muezzin",
-            style = MaterialTheme.typography.bodyMedium,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.secondary
-        )
-        AdhanVoices.all.forEach { voice ->
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable { expanded = !expanded }
+                .padding(vertical = 4.dp)
+                .testTag("adhan_voice_toggle"),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = if (isArabicUi) "صوت الأذان — اختر المؤذن" else "Adhan voice — choose the muezzin",
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.secondary
+                )
+                if (!expanded) {
+                    val sel = AdhanVoices.byId(selectedVoiceId)
+                    Text(
+                        text = if (isArabicUi) sel.nameAr else sel.nameEn,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+            Text(
+                text = if (expanded) {
+                    if (isArabicUi) "إخفاء" else "Hide"
+                } else {
+                    if (isArabicUi) "إظهار" else "Show"
+                },
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.secondary
+            )
+            Icon(
+                imageVector = if (expanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
+                contentDescription = if (expanded) "Hide muezzins" else "Show muezzins",
+                tint = MaterialTheme.colorScheme.secondary
+            )
+        }
+        if (expanded) AdhanVoices.all.forEach { voice ->
             val selected = voice.id == selectedVoiceId
             Row(
                 modifier = Modifier

@@ -1,6 +1,5 @@
 package com.example.ui.components
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -28,9 +27,12 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.ModalBottomSheetProperties
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -45,7 +47,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.model.QuranCatalog
 import com.example.model.ReciterAudioMode
 import com.example.model.ReciterEdition
@@ -60,14 +61,16 @@ fun ReciterPickerSheet(
     onSelectReciter: (String) -> Unit,
     onDismiss: () -> Unit
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val allReciters by QuranCatalog.recitersFlow.collectAsStateWithLifecycle()
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true, confirmValueChange = { it != SheetValue.Hidden })
+    val allReciters = QuranCatalog.reciters
     var query by remember { mutableStateOf("") }
     // 0 = All, 1 = Ayah-by-Ayah, 2 = Full Surah, 3 = Warsh/Qalun/Other Rewayat
     var filterTab by remember { mutableIntStateOf(0) }
 
-    val reciterIndex = remember(allReciters) {
-        allReciters.map {
+    // Built lazily on first search keystroke, never on sheet open:
+    // normalizing 170+ names up front delayed the sheet appearing.
+    val reciterIndex = remember(allReciters, query.isNotEmpty()) {
+        if (query.isEmpty()) emptyList() else allReciters.map {
             com.example.model.SearchNormalize.indexText(it.nameAr, it.nameEn, it.rewayaAr, it.rewayaEn, it.style)
         }
     }
@@ -82,13 +85,17 @@ fun ReciterPickerSheet(
             }
             if (!modeMatch) return@filterIndexed false
             if (q.isEmpty()) return@filterIndexed true
-            com.example.model.SearchNormalize.matchesNormalized(q, reciterIndex[idx])
+            reciterIndex.getOrNull(idx)?.let { com.example.model.SearchNormalize.matchesNormalized(q, it) } ?: true
         }
     }
 
     ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState
+        onDismissRequest = { /* only the close button dismisses */ },
+        sheetState = sheetState,
+        properties = ModalBottomSheetProperties(
+            shouldDismissOnBackPress = false,
+            shouldDismissOnClickOutside = false
+        )
     ) {
         Column(
             modifier = Modifier
@@ -126,6 +133,9 @@ fun ReciterPickerSheet(
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.secondary
                 )
+                TextButton(onClick = onDismiss) {
+                    Text(if (isArabicUi) "إغلاق" else "Close")
+                }
             }
 
             OutlinedTextField(
@@ -210,14 +220,10 @@ private fun ReciterRow(
     Surface(
         shape = RoundedCornerShape(14.dp),
         color = if (isSelected) {
-            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)
+            MaterialTheme.colorScheme.primaryContainer
         } else {
-            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f)
+            MaterialTheme.colorScheme.surfaceVariant
         },
-        border = BorderStroke(
-            width = if (isSelected) 1.4.dp else 0.6.dp,
-            color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary.copy(alpha = 0.25f)
-        ),
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)

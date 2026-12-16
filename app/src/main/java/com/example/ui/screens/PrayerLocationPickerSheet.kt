@@ -28,8 +28,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.ModalBottomSheetProperties
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -69,7 +72,7 @@ fun PrayerLocationPickerSheet(
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true, confirmValueChange = { it != SheetValue.Hidden })
     var selectedCountry by remember { mutableStateOf<CountryOption?>(null) }
     var selectedDivision by remember { mutableStateOf<DivisionOption?>(null) }
     var query by remember { mutableStateOf("") }
@@ -150,7 +153,14 @@ fun PrayerLocationPickerSheet(
     val divLabel = if (isArabicUi) labels?.get(0) ?: "" else labels?.get(2) ?: ""
     val placeLabel = if (isArabicUi) labels?.get(1) ?: "" else labels?.get(3) ?: ""
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+    ModalBottomSheet(
+        onDismissRequest = { /* only the close button dismisses */ },
+        sheetState = sheetState,
+        properties = ModalBottomSheetProperties(
+            shouldDismissOnBackPress = false,
+            shouldDismissOnClickOutside = false
+        )
+    ) {
         Column(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
                 .navigationBarsPadding().padding(bottom = 24.dp),
@@ -205,6 +215,9 @@ fun PrayerLocationPickerSheet(
                     )
                 }
                 if (loading) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                TextButton(onClick = onDismiss) {
+                    Text(if (isArabicUi) "إغلاق" else "Close")
+                }
             }
 
             OutlinedTextField(

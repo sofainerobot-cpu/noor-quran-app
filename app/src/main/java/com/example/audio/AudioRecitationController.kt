@@ -82,7 +82,11 @@ class AudioRecitationController(
         val reciter = QuranCatalog.getReciter(reciterId)
 
         val needsPerAyahControl = currentState.rangeLoopEnabled || currentState.repeatCountTarget != 1
-        val useFullSurah = !needsPerAyahControl && reciter.audioMode == ReciterAudioMode.FULL_SURAH
+        // Short surahs (Al-Fatiha in ruqyah/adhkar etc.): per-ayah light
+        // files start instantly; a full-surah file spun for ages.
+        val useFullSurah = !needsPerAyahControl &&
+            reciter.audioMode == ReciterAudioMode.FULL_SURAH &&
+            surah.ayahCount > 10
 
         val candidates = buildCandidateSources(
             reciterId = reciterId,
@@ -468,12 +472,12 @@ class AudioRecitationController(
                 tryFallback()
             }
         }
-        // Remote source that does not start within 5s (weak connection,
+        // Remote source that does not start within 3s (weak connection,
         // huge full-surah file) -> fall back to the next, lighter source
         // instead of spinning forever.
         if (candidate.source.startsWith("http")) {
             prepareTimeoutJob = scope.launch {
-                delay(5000)
+                delay(3000)
                 if (generation == playbackGeneration && _state.value.isBuffering) {
                     tryFallback()
                 }

@@ -39,6 +39,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.ModalBottomSheetProperties
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -382,8 +384,12 @@ fun TafsirBottomSheet(
 ) {
     val surah = QuranCatalog.getSurah(ayah.surahNumber)
     ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        onDismissRequest = { /* only the close button dismisses */ },
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true, confirmValueChange = { it != SheetValue.Hidden }),
+        properties = ModalBottomSheetProperties(
+            shouldDismissOnBackPress = false,
+            shouldDismissOnClickOutside = false
+        )
     ) {
         Column(
             modifier = Modifier
@@ -456,7 +462,14 @@ fun MushafAyahActionSheet(
     onToggleBookmark: () -> Unit
 ) {
     val surah = QuranCatalog.getSurah(ayah.surahNumber)
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    ModalBottomSheet(
+        onDismissRequest = { /* only the close button dismisses */ },
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true, confirmValueChange = { it != SheetValue.Hidden }),
+        properties = ModalBottomSheetProperties(
+            shouldDismissOnBackPress = false,
+            shouldDismissOnClickOutside = false
+        )
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -465,15 +478,24 @@ fun MushafAyahActionSheet(
                 .padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Text(
-                text = if (isArabicUi) {
-                    "سورة ${surah.nameArabic} • آية ${QuranCatalog.toArabicDigits(ayah.numberInSurah)}"
-                } else {
-                    "${surah.nameEnglish} • Ayah ${ayah.numberInSurah}"
-                },
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = if (isArabicUi) {
+                        "سورة ${surah.nameArabic} • آية ${QuranCatalog.toArabicDigits(ayah.numberInSurah)}"
+                    } else {
+                        "${surah.nameEnglish} • Ayah ${ayah.numberInSurah}"
+                    },
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+                TextButton(onClick = onDismiss) {
+                    Text(strings.close)
+                }
+            }
             if (ayah.primaryTranslation.isNotBlank()) {
                 Text(
                     text = ayah.primaryTranslation,

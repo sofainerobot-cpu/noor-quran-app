@@ -18,6 +18,8 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.ModalBottomSheetProperties
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
@@ -81,11 +83,16 @@ fun SettingsSheet(
     onAdhanSoundChange: (Boolean) -> Unit,
     onAdhanVoiceChange: (String) -> Unit
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true, confirmValueChange = { it != SheetValue.Hidden })
+    var showReciterSheet by remember { mutableStateOf(false) }
 
     ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState
+        onDismissRequest = { /* only the close button dismisses */ },
+        sheetState = sheetState,
+        properties = ModalBottomSheetProperties(
+            shouldDismissOnBackPress = false,
+            shouldDismissOnClickOutside = false
+        )
     ) {
         LazyColumn(
             modifier = Modifier
@@ -546,7 +553,6 @@ fun SettingsSheet(
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 // Reciter
-                var showReciterSheet by remember { mutableStateOf(false) }
                 val currentReciter = QuranCatalog.getReciter(settings.reciterEdition)
 
                 Column {
@@ -562,15 +568,6 @@ fun SettingsSheet(
                             overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                         )
                     }
-                }
-                if (showReciterSheet) {
-                    com.example.ui.components.ReciterPickerSheet(
-                        selectedReciterId = settings.reciterEdition,
-                        isArabicUi = isArabicUi,
-                        strings = strings,
-                        onSelectReciter = onReciterChange,
-                        onDismiss = { showReciterSheet = false }
-                    )
                 }
 
                 }
@@ -674,5 +671,14 @@ fun SettingsSheet(
                 }
             }
         }
+    }
+    if (showReciterSheet) {
+        com.example.ui.components.ReciterPickerSheet(
+            selectedReciterId = settings.reciterEdition,
+            isArabicUi = isArabicUi,
+            strings = strings,
+            onSelectReciter = onReciterChange,
+            onDismiss = { showReciterSheet = false }
+        )
     }
 }
