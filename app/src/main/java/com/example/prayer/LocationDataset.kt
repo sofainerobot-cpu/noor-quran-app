@@ -180,9 +180,15 @@ object LocationDataset {
             data
         }
 
-    private fun openGz(context: Context, path: String): BufferedReader? = try {
-        BufferedReader(InputStreamReader(GZIPInputStream(context.assets.open(path)), Charsets.UTF_8))
-    } catch (_: Exception) { null }
+    private fun openGz(context: Context, path: String): BufferedReader? {
+        // AAPT may strip the .gz suffix and store the asset already decompressed.
+        try {
+            return BufferedReader(InputStreamReader(GZIPInputStream(context.assets.open(path)), Charsets.UTF_8))
+        } catch (_: Exception) { }
+        return try {
+            BufferedReader(InputStreamReader(context.assets.open(path.removeSuffix(".gz")), Charsets.UTF_8))
+        } catch (_: Exception) { null }
+    }
 
     /** Normalise Arabic for search: strip diacritics/tatweel, unify hamza forms. */
     fun normalize(s: String): String {
