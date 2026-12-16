@@ -33,3 +33,7 @@
     public static **[] values();
     public static ** valueOf(java.lang.String);
 }
+# OkHttp optional TLS providers (not present on Android)
+-dontwarn org.bouncycastle.**
+-dontwarn org.conscrypt.**
+-dontwarn org.openjsse.**
