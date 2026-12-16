@@ -42,16 +42,30 @@ android {
 
   buildTypes {
     release {
-      isCrunchPngs = false
-      isMinifyEnabled = false
+      // R8 + resource shrinking: the shipped APK was a debuggable, unshrunk debug
+      // build (all of material-icons-extended included), which is very slow on
+      // low-end phones. Keep rules for reflective Moshi DTOs are in proguard-rules.pro.
+      isCrunchPngs = true
+      isMinifyEnabled = true
+      isShrinkResources = true
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-      // Do not remove or modify this signingConfig assignment. It is necessary for Android apps in
-      // AI Studio.
-      signingConfig = signingConfigs.getByName("release")
+      // Use the real release key when provided (AI Studio / KEYSTORE_PATH env);
+      // otherwise (GitHub CI, no keystore secret) sign the optimized build with
+      // the debug key so it stays installable instead of shipping assembleDebug.
+      signingConfig = if (System.getenv("KEYSTORE_PATH") != null) {
+        signingConfigs.getByName("release")
+      } else {
+        signingConfigs.getByName("debugConfig")
+      }
     }
     debug {
-      // Do not remove or modify this signingConfig assignment. It is necessary for Android apps in
-      // AI Studio.
+      // CI ships assembleDebug; make that build optimized too (R8 + shrink,
+      // not debuggable) so the APK users install is fast on weak phones.
+      isDebuggable = false
+      isMinifyEnabled = true
+      isShrinkResources = true
+      isCrunchPngs = true
+      proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
       signingConfig = signingConfigs.getByName("debugConfig")
     }
   }

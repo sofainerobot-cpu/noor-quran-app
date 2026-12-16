@@ -1,0 +1,210 @@
+package com.example.prayer
+
+import android.content.Context
+import java.io.BufferedReader
+import java.io.InputStreamReader
+import java.util.zip.GZIPInputStream
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+/** One administrative division (wilaya, governorate, state, region...) of a country. */
+data class DivisionOption(
+    val code: String,
+    val nameAr: String,
+    val nameEn: String,
+    val placeCount: Int
+)
+
+/**
+ * Offline world location dataset (GeoNames, CC-BY), split per country under
+ * assets/locations/<CC>.tsv.gz so only the opened country is parsed — light on
+ * weak phones. 238,640 places / 245 countries; Algeria = 69 wilayas (2026
+ * division) with its communes. Israel is excluded, Palestine is included.
+ */
+object LocationDataset {
+
+    private val cache = HashMap<String, CountryData>()
+    @Volatile private var countsCache: Map<String, Int>? = null
+
+    class CountryData(
+        val divisions: List<DivisionOption>,
+        val places: List<CityOption>,
+        val placesByDivision: Map<String, List<CityOption>>
+    )
+
+    /** Local names of the division levels, per country system. (level1Ar, level2Ar, level1En, level2En) */
+    fun divisionLabels(countryCode: String): Array<String> =
+        LABELS[countryCode.uppercase()] ?: arrayOf("التقسيم", "مدينة / بلدية", "Region", "City / Municipality")
+
+    private val LABELS: Map<String, Array<String>> = mapOf(
+        "DZ" to arrayOf("ولاية", "بلدية", "Wilaya", "Commune"),
+        "EG" to arrayOf("محافظة", "مدينة / مركز", "Governorate", "City / District"),
+        "SA" to arrayOf("منطقة", "محافظة / مدينة", "Region", "Governorate / City"),
+        "MA" to arrayOf("جهة", "إقليم / مدينة", "Region", "Province / City"),
+        "TN" to arrayOf("ولاية", "معتمدية / مدينة", "Governorate", "Delegation / City"),
+        "LY" to arrayOf("بلدية", "مدينة", "Municipality", "City"),
+        "PS" to arrayOf("محافظة", "مدينة / بلدة", "Governorate", "City / Town"),
+        "JO" to arrayOf("محافظة", "لواء / مدينة", "Governorate", "District / City"),
+        "LB" to arrayOf("محافظة", "قضاء / مدينة", "Governorate", "District / City"),
+        "SY" to arrayOf("محافظة", "منطقة / مدينة", "Governorate", "District / City"),
+        "IQ" to arrayOf("محافظة", "قضاء / مدينة", "Governorate", "District / City"),
+        "YE" to arrayOf("محافظة", "مديرية / مدينة", "Governorate", "District / City"),
+        "AE" to arrayOf("إمارة", "مدينة", "Emirate", "City"),
+        "QA" to arrayOf("بلدية", "مدينة", "Municipality", "City"),
+        "KW" to arrayOf("محافظة", "منطقة", "Governorate", "Area"),
+        "BH" to arrayOf("محافظة", "مدينة", "Governorate", "City"),
+        "OM" to arrayOf("محافظة", "ولاية / مدينة", "Governorate", "Wilaya / City"),
+        "SD" to arrayOf("ولاية", "محلية / مدينة", "State", "Locality / City"),
+        "MR" to arrayOf("ولاية", "مقاطعة / مدينة", "Region", "Department / City"),
+        "SO" to arrayOf("إقليم", "مدينة", "Region", "City"),
+        "DJ" to arrayOf("منطقة", "مدينة", "Region", "City"),
+        "KM" to arrayOf("جزيرة", "مدينة", "Island", "City"),
+        "TR" to arrayOf("محافظة", "قضاء / مدينة", "Province", "District / City"),
+        "PK" to arrayOf("إقليم", "مدينة", "Province", "City"),
+        "ID" to arrayOf("مقاطعة", "مدينة", "Province", "City"),
+        "MY" to arrayOf("ولاية", "مدينة", "State", "City"),
+        "BD" to arrayOf("قسم", "مدينة", "Division", "City"),
+        "IN" to arrayOf("ولاية", "مدينة", "State", "City"),
+        "IR" to arrayOf("محافظة", "مدينة", "Province", "City"),
+        "AF" to arrayOf("ولاية", "مدينة", "Province", "City"),
+        "UZ" to arrayOf("إقليم", "مدينة", "Region", "City"),
+        "KZ" to arrayOf("إقليم", "مدينة", "Region", "City"),
+        "FR" to arrayOf("جهة", "بلدية / مدينة", "Region", "Commune / City"),
+        "DE" to arrayOf("ولاية", "مدينة", "State", "City"),
+        "GB" to arrayOf("منطقة", "مدينة", "Region", "City"),
+        "ES" to arrayOf("منطقة ذاتية الحكم", "بلدية / مدينة", "Autonomous Community", "Municipality / City"),
+        "IT" to arrayOf("إقليم", "بلدية / مدينة", "Region", "Municipality / City"),
+        "NL" to arrayOf("مقاطعة", "بلدية / مدينة", "Province", "Municipality / City"),
+        "BE" to arrayOf("إقليم", "بلدية / مدينة", "Region", "Municipality / City"),
+        "CH" to arrayOf("كانتون", "بلدية / مدينة", "Canton", "Municipality / City"),
+        "AT" to arrayOf("ولاية", "بلدية / مدينة", "State", "Municipality / City"),
+        "SE" to arrayOf("مقاطعة", "بلدية / مدينة", "County", "Municipality / City"),
+        "NO" to arrayOf("مقاطعة", "بلدية / مدينة", "County", "Municipality / City"),
+        "DK" to arrayOf("إقليم", "بلدية / مدينة", "Region", "Municipality / City"),
+        "FI" to arrayOf("إقليم", "بلدية / مدينة", "Region", "Municipality / City"),
+        "PT" to arrayOf("منطقة", "بلدية / مدينة", "Region", "Municipality / City"),
+        "GR" to arrayOf("إقليم", "بلدية / مدينة", "Region", "Municipality / City"),
+        "PL" to arrayOf("محافظة", "مدينة", "Voivodeship", "City"),
+        "RU" to arrayOf("إقليم / جمهورية", "مدينة", "Region / Republic", "City"),
+        "UA" to arrayOf("إقليم", "مدينة", "Oblast", "City"),
+        "US" to arrayOf("ولاية", "مدينة", "State", "City"),
+        "CA" to arrayOf("مقاطعة", "مدينة", "Province", "City"),
+        "MX" to arrayOf("ولاية", "بلدية / مدينة", "State", "Municipality / City"),
+        "BR" to arrayOf("ولاية", "بلدية / مدينة", "State", "Municipality / City"),
+        "AR" to arrayOf("مقاطعة", "مدينة", "Province", "City"),
+        "AU" to arrayOf("ولاية", "مدينة", "State", "City"),
+        "CN" to arrayOf("مقاطعة", "مدينة", "Province", "City"),
+        "JP" to arrayOf("محافظة", "مدينة", "Prefecture", "City"),
+        "KR" to arrayOf("مقاطعة", "مدينة", "Province", "City"),
+        "NG" to arrayOf("ولاية", "مدينة", "State", "City"),
+        "ZA" to arrayOf("مقاطعة", "مدينة", "Province", "City"),
+        "KE" to arrayOf("مقاطعة", "مدينة", "County", "City"),
+        "ET" to arrayOf("إقليم", "مدينة", "Region", "City"),
+        "GH" to arrayOf("إقليم", "مدينة", "Region", "City"),
+        "SN" to arrayOf("إقليم", "مدينة", "Region", "City"),
+        "ML" to arrayOf("إقليم", "مدينة", "Region", "City"),
+        "NE" to arrayOf("إقليم", "مدينة", "Region", "City"),
+        "TD" to arrayOf("إقليم", "مدينة", "Region", "City"),
+        "AO" to arrayOf("مقاطعة", "بلدية / مدينة", "Province", "Municipality / City")
+    )
+
+    suspend fun placeCounts(context: Context): Map<String, Int> = withContext(Dispatchers.IO) {
+        countsCache?.let { return@withContext it }
+        val map = HashMap<String, Int>()
+        try {
+            context.assets.open("locations/counts.tsv").bufferedReader().useLines { lines ->
+                lines.forEach { line ->
+                    val p = line.split('\t')
+                    if (p.size >= 2) map[p[0]] = p[1].toIntOrNull() ?: 0
+                }
+            }
+        } catch (_: Exception) { }
+        countsCache = map
+        map
+    }
+
+    suspend fun loadCountry(context: Context, country: CountryOption): CountryData =
+        withContext(Dispatchers.IO) {
+            val code = country.code.uppercase()
+            synchronized(cache) { cache[code]?.let { return@withContext it } }
+
+            // Divisions (level 1)
+            val divNames = HashMap<String, Pair<String, String>>() // code -> (ar, en)
+            try {
+                openGz(context, "locations/${code}_div.tsv.gz")?.useLines { lines ->
+                    lines.drop(1).forEach { line ->
+                        val p = line.split('\t')
+                        if (p.size >= 6 && p[0] == "1") {
+                            val ar = p[5].ifBlank { p[3] }
+                            divNames[p[2]] = ar to p[3]
+                        }
+                    }
+                }
+            } catch (_: Exception) { }
+
+            val places = ArrayList<CityOption>()
+            try {
+                openGz(context, "locations/$code.tsv.gz")?.useLines { lines ->
+                    lines.drop(1).forEach { line ->
+                        val p = line.split('\t')
+                        if (p.size >= 11) {
+                            val div = divNames[p[4]]
+                            places.add(
+                                CityOption(
+                                    cityAr = p[10].ifBlank { p[1] },
+                                    cityEn = p[2].ifBlank { p[1] },
+                                    countryAr = country.nameAr,
+                                    countryEn = country.nameEn,
+                                    latitude = p[6].toDoubleOrNull() ?: 0.0,
+                                    longitude = p[7].toDoubleOrNull() ?: 0.0,
+                                    countryCode = code,
+                                    divisionAr = div?.first ?: "",
+                                    divisionEn = div?.second ?: "",
+                                    divisionCode = p[4]
+                                )
+                            )
+                        }
+                    }
+                }
+            } catch (_: Exception) { }
+
+            val byDiv = places.groupBy { it.divisionCode }
+            val divisions = divNames.entries
+                .map { (divCode, names) ->
+                    DivisionOption(divCode, names.first, names.second, byDiv[divCode]?.size ?: 0)
+                }
+                .filter { it.placeCount > 0 }
+                .sortedBy { it.code }
+            val data = CountryData(divisions, places, byDiv)
+            synchronized(cache) { cache[code] = data }
+            data
+        }
+
+    private fun openGz(context: Context, path: String): BufferedReader? = try {
+        BufferedReader(InputStreamReader(GZIPInputStream(context.assets.open(path)), Charsets.UTF_8))
+    } catch (_: Exception) { null }
+
+    /** Normalise Arabic for search: strip diacritics/tatweel, unify hamza forms. */
+    fun normalize(s: String): String {
+        val sb = StringBuilder(s.length)
+        for (ch in s.lowercase()) {
+            when (ch) {
+                'أ', 'إ', 'آ' -> sb.append('ا')
+                'ة' -> sb.append('ه')
+                'ى' -> sb.append('ي')
+                'ؤ' -> sb.append('و')
+                'ئ' -> sb.append('ي')
+                'ـ' -> {}
+                in 'ً'..'ٟ' -> {}
+                else -> sb.append(ch)
+            }
+        }
+        return sb.toString().trim()
+    }
+
+    fun matches(place: CityOption, normalizedQuery: String): Boolean =
+        normalize(place.cityAr).contains(normalizedQuery) ||
+            place.cityEn.lowercase().contains(normalizedQuery) ||
+            normalize(place.divisionAr).contains(normalizedQuery) ||
+            place.divisionEn.lowercase().contains(normalizedQuery)
+}

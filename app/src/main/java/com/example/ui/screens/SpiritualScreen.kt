@@ -263,7 +263,7 @@ fun SpiritualScreen(
                 0 -> {
                     item {
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            items(AdhkarCategory.entries) { cat ->
+                            items(AdhkarCategory.entries, key = { it.name }) { cat ->
                                 FilterChip(
                                     selected = selectedAdhkarCategory == cat,
                                     onClick = { selectedAdhkarCategory = cat },
@@ -435,7 +435,7 @@ private fun TasbihSection(
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         // Preset Dhikr selector
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(presets.size) { index ->
+            items(presets.size, key = { it }) { index ->
                 val preset = presets[index]
                 FilterChip(
                     selected = index == settings.tasbihPresetIndex,

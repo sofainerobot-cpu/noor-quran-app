@@ -19,3 +19,17 @@
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
+
+# --- Noor Quran perf: R8 keep rules ---
+# Moshi is used reflectively (KotlinJsonAdapterFactory, no @JsonClass codegen),
+# so DTO class/field names must survive obfuscation or JSON parsing breaks.
+-keepattributes *Annotation*, InnerClasses, EnclosingMethod, Signature
+-keep class kotlin.Metadata { *; }
+-keep class com.example.data.remote.** { *; }
+-keep class com.example.prayer.AlAdhan* { *; }
+-keep interface com.example.prayer.PrayerApiService { *; }
+# Enum helpers used via entries/valueOf in UI state
+-keepclassmembers enum * {
+    public static **[] values();
+    public static ** valueOf(java.lang.String);
+}

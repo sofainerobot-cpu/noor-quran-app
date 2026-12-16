@@ -8,6 +8,7 @@ import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
@@ -184,17 +185,22 @@ fun QuranAppTheme(
     content: @Composable () -> Unit
 ) {
     val systemDark = isSystemInDarkTheme()
-    val colorScheme = when (themeMode) {
-        AppThemeMode.SYSTEM -> if (systemDark) buildDarkColors(accentStyle) else buildLightColors(accentStyle, sepia = false)
-        AppThemeMode.LIGHT -> buildLightColors(accentStyle, sepia = false)
-        AppThemeMode.SEPIA -> buildLightColors(accentStyle, sepia = true)
-        AppThemeMode.DARK -> buildDarkColors(accentStyle)
+    // Remembered: rebuilding ColorScheme/Typography on every recomposition gave
+    // MaterialTheme new instances each time, invalidating the whole UI tree.
+    val colorScheme = remember(themeMode, accentStyle, systemDark) {
+        when (themeMode) {
+            AppThemeMode.SYSTEM -> if (systemDark) buildDarkColors(accentStyle) else buildLightColors(accentStyle, sepia = false)
+            AppThemeMode.LIGHT -> buildLightColors(accentStyle, sepia = false)
+            AppThemeMode.SEPIA -> buildLightColors(accentStyle, sepia = true)
+            AppThemeMode.DARK -> buildDarkColors(accentStyle)
+        }
     }
+    val typography = remember(isArabicUi) { typographyFor(isArabicUi) }
 
     CompositionLocalProvider(LocalAccentStyle provides accentStyle) {
         MaterialTheme(
             colorScheme = colorScheme,
-            typography = typographyFor(isArabicUi),
+            typography = typography,
             shapes = QuranAppShapes,
             content = content
         )

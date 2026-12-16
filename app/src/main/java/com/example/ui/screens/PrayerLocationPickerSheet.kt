@@ -40,17 +40,26 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.prayer.CityOption
 import com.example.prayer.CountryOption
-import com.example.prayer.GlobalCityGeocoder
+import com.example.prayer.DivisionOption
+import com.example.prayer.LocationDataset
 import com.example.prayer.PrayerLocationsCatalog
 import com.example.ui.state.AppStrings
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 
+/**
+ * Country -> division (wilaya / governorate / state / region, named per each
+ * country's own system) -> municipality / city. Offline dataset split per
+ * country, parsed in background only for the opened country.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PrayerLocationPickerSheet(
@@ -59,367 +68,200 @@ fun PrayerLocationPickerSheet(
     onSelectCity: (CityOption) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val context = LocalContext.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var selectedCountry by remember { mutableStateOf<CountryOption?>(null) }
-    var countryQuery by remember { mutableStateOf("") }
-    var cityQuery by remember { mutableStateOf("") }
-    var remoteCities by remember { mutableStateOf<List<CityOption>>(emptyList()) }
-    var isSearchingOnline by remember { mutableStateOf(false) }
+    var selectedDivision by remember { mutableStateOf<DivisionOption?>(null) }
+    var query by remember { mutableStateOf("") }
+    var counts by remember { mutableStateOf<Map<String, Int>>(emptyMap()) }
+    var countryData by remember { mutableStateOf<LocationDataset.CountryData?>(null) }
+    var loading by remember { mutableStateOf(false) }
+    var searchResults by remember { mutableStateOf<List<CityOption>>(emptyList()) }
 
-    val filteredCountries = remember(countryQuery) {
-        val q = countryQuery.trim()
-        if (q.isEmpty()) {
-            PrayerLocationsCatalog.countries
-        } else {
-            PrayerLocationsCatalog.countries.filter {
-                it.nameAr.contains(q) ||
-                    it.nameEn.contains(q, ignoreCase = true) ||
-                    it.code.equals(q, ignoreCase = true)
+    LaunchedEffect(Unit) { counts = LocationDataset.placeCounts(context) }
+
+    LaunchedEffect(selectedCountry) {
+        val country = selectedCountry
+        countryData = null
+        selectedDivision = null
+        query = ""
+        if (country != null) {
+            loading = true
+            countryData = LocationDataset.loadCountry(context, country)
+            loading = false
+        }
+    }
+
+    // Debounced background search inside the opened country (all divisions).
+    LaunchedEffect(query, countryData, selectedDivision) {
+        val data = countryData
+        val q = LocationDataset.normalize(query)
+        if (data == null || q.length < 2) {
+            searchResults = emptyList()
+            return@LaunchedEffect
+        }
+        delay(200L)
+        searchResults = withContext(Dispatchers.Default) {
+            val pool = if (selectedDivision != null) {
+                data.placesByDivision[selectedDivision!!.code] ?: emptyList()
+            } else data.places
+            pool.asSequence().filter { LocationDataset.matches(it, q) }.take(60).toList()
+        }
+    }
+
+    val filteredCountries = remember(query, selectedCountry) {
+        if (selectedCountry != null) emptyList()
+        else {
+            val q = LocationDataset.normalize(query)
+            if (q.isEmpty()) PrayerLocationsCatalog.countries
+            else PrayerLocationsCatalog.countries.filter {
+                LocationDataset.normalize(it.nameAr).contains(q) ||
+                    it.nameEn.lowercase().contains(q) || it.code.lowercase() == q
             }
         }
     }
 
-    // When typing a city directly on Country step (>= 2 chars), also show quick matching cities
-    val quickMatchedCities = remember(countryQuery, selectedCountry) {
-        val q = countryQuery.trim()
-        if (selectedCountry != null || q.length < 2) emptyList()
-        else PrayerLocationsCatalog.cities.filter {
-            it.cityAr.contains(q) || it.cityEn.contains(q, ignoreCase = true)
-        }.take(20)
-    }
+    val labels = selectedCountry?.let { LocationDataset.divisionLabels(it.code) }
+    val divLabel = if (isArabicUi) labels?.get(0) ?: "" else labels?.get(2) ?: ""
+    val placeLabel = if (isArabicUi) labels?.get(1) ?: "" else labels?.get(3) ?: ""
 
-    val bundledCountryCities = remember(selectedCountry, cityQuery) {
-        val country = selectedCountry ?: return@remember emptyList()
-        val list = PrayerLocationsCatalog.citiesForCountry(country.code)
-        val q = cityQuery.trim()
-        if (q.isEmpty()) list
-        else list.filter {
-            it.cityAr.contains(q) || it.cityEn.contains(q, ignoreCase = true)
-        }
-    }
-
-    // Debounced Open-Meteo geocoding lookup for any town/city in selected country
-    LaunchedEffect(selectedCountry, cityQuery, isArabicUi) {
-        val country = selectedCountry
-        val q = cityQuery.trim()
-        if (country == null || q.length < 2) {
-            remoteCities = emptyList()
-            isSearchingOnline = false
-            return@LaunchedEffect
-        }
-        isSearchingOnline = true
-        delay(320L)
-        val results = GlobalCityGeocoder.searchCities(
-            query = q,
-            countryCode = country.code,
-            languageCode = if (isArabicUi) "ar" else "en"
-        )
-        remoteCities = results
-        isSearchingOnline = false
-    }
-
-    val combinedCities = remember(bundledCountryCities, remoteCities) {
-        if (remoteCities.isEmpty()) {
-            bundledCountryCities
-        } else {
-            val seen = bundledCountryCities.map { it.cityEn.lowercase() }.toMutableSet()
-            val extra = remoteCities.filter { seen.add(it.cityEn.lowercase()) }
-            bundledCountryCities + extra
-        }
-    }
-
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState
-    ) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp)
-                .navigationBarsPadding()
-                .padding(bottom = 24.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
+                .navigationBarsPadding().padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            val activeCountry = selectedCountry
-            if (activeCountry == null) {
-                // STEP 1: Pick Country
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier.weight(1f)
+            // Header
+            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                if (selectedCountry != null) {
+                    IconButton(
+                        onClick = {
+                            if (selectedDivision != null) selectedDivision = null
+                            else selectedCountry = null
+                            query = ""
+                        },
+                        modifier = Modifier.testTag("prayer_picker_back")
                     ) {
-                        Icon(
-                            imageVector = Icons.Filled.Public,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.secondary
-                        )
-                        Text(
-                            text = if (isArabicUi) "اختر الدولة" else strings.chooseCityBtn,
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                     }
+                } else {
+                    Icon(Icons.Filled.Public, contentDescription = null, tint = MaterialTheme.colorScheme.secondary)
+                    Spacer(Modifier.width(8.dp))
+                }
+                Column(Modifier.weight(1f)) {
                     Text(
-                        text = if (isArabicUi) "${PrayerLocationsCatalog.countries.size} دولة" else "${PrayerLocationsCatalog.countries.size} countries",
-                        style = MaterialTheme.typography.labelMedium,
+                        text = when {
+                            selectedCountry == null -> if (isArabicUi) "اختر الدولة" else "Choose country"
+                            selectedDivision == null -> {
+                                val c = selectedCountry!!
+                                if (isArabicUi) "${c.flagEmoji} ${c.nameAr} — اختر $divLabel"
+                                else "${c.flagEmoji} ${c.nameEn} — choose $divLabel"
+                            }
+                            else -> {
+                                val d = selectedDivision!!
+                                if (isArabicUi) "$divLabel ${d.nameAr} — اختر $placeLabel"
+                                else "$divLabel ${d.nameEn} — choose $placeLabel"
+                            }
+                        },
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = when {
+                            selectedCountry == null ->
+                                if (isArabicUi) "${PrayerLocationsCatalog.countries.size} دولة" else "${PrayerLocationsCatalog.countries.size} countries"
+                            countryData != null ->
+                                if (isArabicUi) "${countryData!!.divisions.size} $divLabel · ${countryData!!.places.size} $placeLabel"
+                                else "${countryData!!.divisions.size} ${divLabel}s · ${countryData!!.places.size} places"
+                            else -> ""
+                        },
+                        style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.secondary
                     )
                 }
+                if (loading) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+            }
 
-                OutlinedTextField(
-                    value = countryQuery,
-                    onValueChange = { countryQuery = it },
-                    leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
-                    trailingIcon = {
-                        if (countryQuery.isNotEmpty()) {
-                            IconButton(onClick = { countryQuery = "" }) {
-                                Icon(Icons.Filled.Clear, contentDescription = "Clear")
-                            }
-                        }
-                    },
-                    placeholder = {
-                        Text(
-                            text = if (isArabicUi) "ابحث عن أي دولة أو مدينة (بالعربية أو الإنجليزية)..." else "Search any country or city...",
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    },
-                    singleLine = true,
-                    shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("prayer_country_search")
-                )
+            OutlinedTextField(
+                value = query,
+                onValueChange = { query = it },
+                leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+                trailingIcon = {
+                    if (query.isNotEmpty()) IconButton(onClick = { query = "" }) {
+                        Icon(Icons.Filled.Clear, contentDescription = "Clear")
+                    }
+                },
+                placeholder = {
+                    Text(
+                        if (selectedCountry == null) {
+                            if (isArabicUi) "ابحث عن دولة..." else "Search country..."
+                        } else if (isArabicUi) "ابحث عن $placeLabel أو $divLabel (بالعربية أو الإنجليزية)..."
+                        else "Search $placeLabel or $divLabel...",
+                        maxLines = 1, overflow = TextOverflow.Ellipsis
+                    )
+                },
+                singleLine = true,
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier.fillMaxWidth().testTag("prayer_location_search")
+            )
 
-                LazyColumn(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(380.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    if (quickMatchedCities.isNotEmpty()) {
-                        item(key = "quick_cities_hdr") {
-                            Text(
-                                text = if (isArabicUi) "مدن مطابقة:" else "Matching cities:",
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.secondary,
-                                modifier = Modifier.padding(vertical = 2.dp)
-                            )
-                        }
-                        items(
-                            items = quickMatchedCities,
-                            key = { "qc_${it.countryCode}_${it.cityEn}_${it.latitude}" }
-                        ) { city ->
-                            CityPickerRow(
-                                city = city,
-                                isArabicUi = isArabicUi,
-                                showCountry = true,
-                                onClick = {
-                                    onSelectCity(city)
-                                    onDismiss()
-                                }
+            LazyColumn(
+                modifier = Modifier.fillMaxWidth().height(400.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                when {
+                    // STEP 1: countries
+                    selectedCountry == null -> {
+                        items(filteredCountries, key = { it.code }) { country ->
+                            PickerRow(
+                                title = if (isArabicUi) "${country.flagEmoji}  ${country.nameAr}" else "${country.flagEmoji}  ${country.nameEn}",
+                                subtitle = if (isArabicUi) country.nameEn else country.nameAr,
+                                trailing = counts[country.code]?.let {
+                                    if (isArabicUi) "$it مكان" else "$it places"
+                                } ?: "",
+                                onClick = { selectedCountry = country }
                             )
                         }
                     }
-
-                    if (filteredCountries.isNotEmpty()) {
-                        if (quickMatchedCities.isNotEmpty()) {
-                            item(key = "countries_hdr") {
-                                Text(
-                                    text = if (isArabicUi) "الدول:" else "Countries:",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.secondary,
-                                    modifier = Modifier.padding(top = 4.dp, bottom = 2.dp)
-                                )
-                            }
+                    // Search results inside country
+                    query.trim().length >= 2 -> {
+                        if (searchResults.isEmpty() && !loading) {
+                            item(key = "none") { EmptyNote(isArabicUi) }
                         }
-                        items(
-                            items = filteredCountries,
-                            key = { it.code }
-                        ) { country ->
-                            val cityCount = remember(country.code) {
-                                PrayerLocationsCatalog.citiesForCountry(country.code).size
-                            }
-                            Surface(
-                                shape = RoundedCornerShape(12.dp),
-                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f),
-                                border = BorderStroke(0.7.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.25f)),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable {
-                                        selectedCountry = country
-                                        cityQuery = ""
-                                    }
-                                    .testTag("country_item_${country.code}")
-                            ) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 14.dp, vertical = 12.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        modifier = Modifier.weight(1f)
-                                    ) {
-                                        Text(
-                                            text = country.flagEmoji,
-                                            style = MaterialTheme.typography.titleMedium
-                                        )
-                                        Spacer(modifier = Modifier.width(10.dp))
-                                        Column(modifier = Modifier.weight(1f)) {
-                                            Text(
-                                                text = if (isArabicUi) country.nameAr else country.nameEn,
-                                                style = MaterialTheme.typography.bodyMedium,
-                                                fontWeight = FontWeight.Bold,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                            Text(
-                                                text = if (isArabicUi) country.nameEn else country.nameAr,
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                        }
-                                    }
-                                    if (cityCount > 0) {
-                                        Text(
-                                            text = if (isArabicUi) "$cityCount مدينة" else "$cityCount cities",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.primary
-                                        )
-                                    }
-                                }
+                        items(searchResults, key = { "${it.divisionCode}_${it.cityEn}_${it.latitude}_${it.longitude}" }) { place ->
+                            CityPickerRow(place, isArabicUi, divLabel) {
+                                onSelectCity(place); onDismiss()
                             }
                         }
                     }
-                }
-            } else {
-                // STEP 2: Pick City inside selectedCountry
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    IconButton(
-                        onClick = {
-                            selectedCountry = null
-                            cityQuery = ""
-                            remoteCities = emptyList()
-                        },
-                        modifier = Modifier.testTag("prayer_back_to_countries")
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = if (isArabicUi) "رجوع للدول" else "Back to countries"
-                        )
-                    }
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text(text = activeCountry.flagEmoji, style = MaterialTheme.typography.titleLarge)
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = if (isArabicUi) "مدن ${activeCountry.nameAr}" else "Cities in ${activeCountry.nameEn}",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            text = if (isArabicUi) "اختر مدينة أو اكتب للبحث عن أي بلدة" else "Pick a city or type any town name",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
-
-                OutlinedTextField(
-                    value = cityQuery,
-                    onValueChange = { cityQuery = it },
-                    leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
-                    trailingIcon = {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            if (isSearchingOnline) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier
-                                        .size(18.dp)
-                                        .padding(end = 4.dp),
-                                    strokeWidth = 2.dp
-                                )
-                            }
-                            if (cityQuery.isNotEmpty()) {
-                                IconButton(onClick = { cityQuery = "" }) {
-                                    Icon(Icons.Filled.Clear, contentDescription = "Clear")
+                    // STEP 2: divisions
+                    selectedDivision == null -> {
+                        val divisions = countryData?.divisions ?: emptyList()
+                        if (divisions.isEmpty() && !loading) {
+                            // No division data: fall back to flat place list
+                            val places = countryData?.places ?: emptyList()
+                            items(places.take(200), key = { "${it.cityEn}_${it.latitude}" }) { place ->
+                                CityPickerRow(place, isArabicUi, divLabel) {
+                                    onSelectCity(place); onDismiss()
                                 }
                             }
                         }
-                    },
-                    placeholder = {
-                        Text(
-                            text = if (isArabicUi) "ابحث عن أي مدينة..." else "Search city name...",
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    },
-                    singleLine = true,
-                    shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("prayer_city_search")
-                )
-
-                LazyColumn(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(360.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    if (combinedCities.isEmpty() && !isSearchingOnline) {
-                        item(key = "no_cities") {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(24.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    text = if (isArabicUi) {
-                                        "لم يتم العثور على مدن مطابقة — اكتب اسم المدينة بالإنجليزية أو العربية للبحث عبر الإنترنت"
-                                    } else {
-                                        "No matching city — type any town name to search online"
-                                    },
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-                    } else {
-                        items(
-                            items = combinedCities,
-                            key = { "${it.countryCode}_${it.cityEn}_${it.latitude}_${it.longitude}" }
-                        ) { city ->
-                            CityPickerRow(
-                                city = city,
-                                isArabicUi = isArabicUi,
-                                showCountry = false,
-                                onClick = {
-                                    onSelectCity(city)
-                                    onDismiss()
-                                }
+                        items(divisions, key = { it.code }) { division ->
+                            PickerRow(
+                                title = if (isArabicUi) "$divLabel ${division.nameAr}" else "$divLabel ${division.nameEn}",
+                                subtitle = if (isArabicUi) division.nameEn else division.nameAr,
+                                trailing = if (isArabicUi) "${division.placeCount} $placeLabel" else "${division.placeCount}",
+                                onClick = { selectedDivision = division }
                             )
+                        }
+                    }
+                    // STEP 3: places in division
+                    else -> {
+                        val places = countryData?.placesByDivision?.get(selectedDivision!!.code) ?: emptyList()
+                        items(places, key = { "${it.cityEn}_${it.latitude}_${it.longitude}" }) { place ->
+                            CityPickerRow(place, isArabicUi, divLabel) {
+                                onSelectCity(place); onDismiss()
+                            }
                         }
                     }
                 }
@@ -429,56 +271,71 @@ fun PrayerLocationPickerSheet(
 }
 
 @Composable
-private fun CityPickerRow(
-    city: CityOption,
-    isArabicUi: Boolean,
-    showCountry: Boolean,
-    onClick: () -> Unit
-) {
+private fun EmptyNote(isArabicUi: Boolean) {
+    Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
+        Text(
+            if (isArabicUi) "ما لقينا حتى نتيجة — جرّب كتابة أخرى" else "No results — try another spelling",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+@Composable
+private fun PickerRow(title: String, subtitle: String, trailing: String, onClick: () -> Unit) {
+    Surface(
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f),
+        border = BorderStroke(0.7.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.25f)),
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick)
+    ) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (subtitle.isNotBlank()) Text(subtitle, style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            if (trailing.isNotBlank()) Text(trailing, style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.primary)
+        }
+    }
+}
+
+@Composable
+private fun CityPickerRow(city: CityOption, isArabicUi: Boolean, divLabel: String, onClick: () -> Unit) {
     Surface(
         shape = RoundedCornerShape(12.dp),
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f),
         border = BorderStroke(0.6.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)),
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick)
     ) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 12.dp),
+            Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Icon(
-                imageVector = Icons.Filled.LocationCity,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(18.dp)
-            )
-            Column(modifier = Modifier.weight(1f)) {
-                val primary = if (isArabicUi) {
-                    if (showCountry) "${city.cityAr} — ${city.countryAr}" else city.cityAr
-                } else {
-                    if (showCountry) "${city.cityEn}, ${city.countryEn}" else city.cityEn
-                }
-                val secondary = if (isArabicUi) city.cityEn else city.cityAr
+            Icon(Icons.Filled.LocationCity, contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+            Column(Modifier.weight(1f)) {
                 Text(
-                    text = primary,
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    if (isArabicUi) city.cityAr else city.cityEn,
+                    style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis
                 )
-                if (secondary.isNotBlank() && secondary != primary) {
-                    Text(
-                        text = secondary,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                val sub = if (isArabicUi) {
+                    listOf(city.cityEn, if (city.divisionAr.isNotBlank()) "$divLabel ${city.divisionAr}" else "")
+                        .filter { it.isNotBlank() }.joinToString(" · ")
+                } else {
+                    listOf(city.cityAr, if (city.divisionEn.isNotBlank()) "$divLabel ${city.divisionEn}" else "")
+                        .filter { it.isNotBlank() }.joinToString(" · ")
                 }
+                if (sub.isNotBlank()) Text(sub, style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }

@@ -112,8 +112,10 @@ fun LightConfettiOverlay(
                 ),
             contentAlignment = Alignment.TopCenter
         ) {
-            val t = progress.value
+            // progress is read inside the draw lambda only, so each animation
+            // frame invalidates just the Canvas, not the whole overlay/message.
             Canvas(modifier = Modifier.fillMaxSize()) {
+                val t = progress.value
                 val alpha = (1f - t).coerceIn(0f, 1f)
                 particles.forEach { p ->
                     val cx = size.width * p.startXRatio + cos(p.angleRad) * p.speed * t

@@ -96,7 +96,7 @@ fun QuranAppRoot(
     val randomAyahPopup by viewModel.randomAyahPopup.collectAsStateWithLifecycle()
 
     val isArabicUi = settings.appLanguage == AppLanguage.ARABIC
-    val strings = stringsFor(settings.appLanguage)
+    val strings = remember(settings.appLanguage) { stringsFor(settings.appLanguage) }
     val layoutDirection = if (isArabicUi) LayoutDirection.Rtl else LayoutDirection.Ltr
     val context = LocalContext.current
     var showSplash by rememberSaveable { mutableStateOf(true) }
@@ -202,7 +202,7 @@ fun QuranAppRoot(
                         onTriggerRandomAyah = { viewModel.showRandomAyah() }
                     )
                 } else {
-                    val navTabs = listOf(
+                    val navTabs = remember(strings) { listOf(
                         NavTabSpec(
                             tab = MainTab.HOME,
                             label = strings.homeTab,
@@ -238,7 +238,7 @@ fun QuranAppRoot(
                             inactiveIcon = Icons.Outlined.Bookmarks,
                             testTag = "nav_library"
                         )
-                    )
+                    ) }
 
                     Scaffold(
                         contentWindowInsets = WindowInsets.safeDrawing,

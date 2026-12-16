@@ -474,7 +474,9 @@ fun ReaderScreen(
                                 AyahVerseCard(
                                     ayah = ayah,
                                     settings = settings,
-                                    readerState = readerState,
+                                    hifzModeActive = readerState.hifzModeActive,
+                                    hideWordsActive = readerState.hideWordsActive,
+                                    revealedWordKeys = readerState.revealedWordKeys,
                                     strings = strings,
                                     isArabicUi = isArabicUi,
                                     isHighlighted = isPlayingThis,
@@ -576,7 +578,9 @@ fun ReaderScreen(
 private fun AyahVerseCard(
     ayah: AyahItem,
     settings: UserSettings,
-    readerState: ReaderScreenState,
+    hifzModeActive: Boolean,
+    hideWordsActive: Boolean,
+    revealedWordKeys: Set<String>,
     strings: AppStrings,
     isArabicUi: Boolean,
     isHighlighted: Boolean,
@@ -712,7 +716,7 @@ private fun AyahVerseCard(
             }
 
             if (settings.readingMode != ReadingMode.TRANSLATION_ONLY) {
-                if (readerState.hifzModeActive && readerState.hideWordsActive) {
+                if (hifzModeActive && hideWordsActive) {
                     // Hifz Hide-Words interactive mode (tap each word pill to reveal/hide)
                     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                         FlowRow(
@@ -722,7 +726,7 @@ private fun AyahVerseCard(
                         ) {
                             wordsList.forEachIndexed { idx, word ->
                                 val key = "${ayah.numberInSurah}:$idx"
-                                val isRevealed = key in readerState.revealedWordKeys
+                                val isRevealed = key in revealedWordKeys
                                 Surface(
                                     onClick = { onToggleRevealWord(key) },
                                     shape = RoundedCornerShape(10.dp),

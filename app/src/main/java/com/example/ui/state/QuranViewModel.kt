@@ -254,13 +254,17 @@ class QuranViewModel(application: Application) : AndroidViewModel(application) {
             }
         }
 
-        // Load cached/live 100-400+ reciters catalog on IO without blocking startup
+        // Load cached/live 100-400+ reciters catalog on IO without blocking startup.
+        // Deferred past first frames: not needed for the home screen, and its
+        // network/JSON work competed with first composition on low-end phones.
         viewModelScope.launch {
+            delay(1500L)
             repository.syncAndLoadCachedReciters()
         }
 
         // Prefetch user's last-read Surah + Surah Al-Kahf on Fridays for instant opening
         viewModelScope.launch {
+            delay(1500L)
             val s = prefs.settingsFlow.first()
             repository.prefetchSurah(s.lastReadSurah, s)
             if (isFridayMode()) {

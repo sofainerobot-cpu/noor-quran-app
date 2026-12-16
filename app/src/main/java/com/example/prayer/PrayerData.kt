@@ -18,7 +18,10 @@ data class CityOption(
     val countryEn: String,
     val latitude: Double,
     val longitude: Double,
-    val countryCode: String = ""
+    val countryCode: String = "",
+    val divisionAr: String = "",
+    val divisionEn: String = "",
+    val divisionCode: String = ""
 )
 
 data class PrayerTimesResult(

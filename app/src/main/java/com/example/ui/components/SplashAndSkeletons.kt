@@ -30,12 +30,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -107,14 +106,13 @@ fun NoorQuranSplashOverlay(
         onDismiss()
     }
 
-    val t = progress.value
-    val titleAlpha = ((t - 0.15f) / 0.45f).coerceIn(0f, 1f)
-    val titleScale = 0.90f + 0.10f * titleAlpha
+    // progress/overlayAlpha are read only inside draw/graphicsLayer lambdas
+    // below, so animation frames do not recompose the whole splash.
 
     Box(
         modifier = modifier
             .fillMaxSize()
-            .alpha(overlayAlpha.value)
+            .graphicsLayer { alpha = overlayAlpha.value }
             .background(
                 Brush.radialGradient(
                     colors = listOf(
@@ -133,6 +131,7 @@ fun NoorQuranSplashOverlay(
         contentAlignment = Alignment.Center
     ) {
         Canvas(modifier = Modifier.fillMaxSize()) {
+            val t = progress.value
             val cx = size.width / 2f
             val bookY = size.height * 0.46f
             val goldBright = Color(0xFFF6D988)
@@ -260,6 +259,8 @@ fun NoorQuranSplashOverlay(
                 .align(Alignment.Center)
                 .padding(top = 185.dp, start = 24.dp, end = 24.dp)
                 .graphicsLayer {
+                    val titleAlpha = ((progress.value - 0.15f) / 0.45f).coerceIn(0f, 1f)
+                    val titleScale = 0.90f + 0.10f * titleAlpha
                     alpha = titleAlpha
                     scaleX = titleScale
                     scaleY = titleScale
@@ -301,7 +302,7 @@ fun ShimmerListSkeleton(
     modifier: Modifier = Modifier
 ) {
     val transition = rememberInfiniteTransition(label = "shimmer_skeleton")
-    val shift by transition.animateFloat(
+    val shiftState = transition.animateFloat(
         initialValue = -300f,
         targetValue = 900f,
         animationSpec = infiniteRepeatable(
@@ -313,11 +314,18 @@ fun ShimmerListSkeleton(
 
     val baseColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
     val highlightColor = MaterialTheme.colorScheme.secondary.copy(alpha = 0.16f)
-    val brush = Brush.linearGradient(
-        colors = listOf(baseColor, highlightColor, baseColor),
-        start = Offset(shift, 0f),
-        end = Offset(shift + 320f, 140f)
-    )
+    // Shift is read in the draw phase (drawBehind), so the infinite shimmer
+    // animation redraws these boxes without recomposing the skeleton tree.
+    val shimmerModifier = Modifier.drawBehind {
+        val shift = shiftState.value
+        drawRect(
+            brush = Brush.linearGradient(
+                colors = listOf(baseColor, highlightColor, baseColor),
+                start = Offset(shift, 0f),
+                end = Offset(shift + 320f, 140f)
+            )
+        )
+    }
 
     Column(
         modifier = modifier
@@ -349,7 +357,7 @@ fun ShimmerListSkeleton(
                             modifier = Modifier
                                 .size(34.dp)
                                 .clip(CircleShape)
-                                .background(brush)
+                                .then(shimmerModifier)
                         )
                         Spacer(modifier = Modifier.width(12.dp))
                         Box(
@@ -357,7 +365,7 @@ fun ShimmerListSkeleton(
                                 .width(120.dp)
                                 .height(14.dp)
                                 .clip(RoundedCornerShape(7.dp))
-                                .background(brush)
+                                .then(shimmerModifier)
                         )
                     }
                     Box(
@@ -365,7 +373,7 @@ fun ShimmerListSkeleton(
                             .width(64.dp)
                             .height(14.dp)
                             .clip(RoundedCornerShape(7.dp))
-                            .background(brush)
+                            .then(shimmerModifier)
                     )
                 }
                 Box(
@@ -373,14 +381,14 @@ fun ShimmerListSkeleton(
                         .fillMaxWidth()
                         .height(22.dp)
                         .clip(RoundedCornerShape(8.dp))
-                        .background(brush)
+                        .then(shimmerModifier)
                 )
                 Box(
                     modifier = Modifier
                         .fillMaxWidth(0.75f)
                         .height(16.dp)
                         .clip(RoundedCornerShape(8.dp))
-                        .background(brush)
+                        .then(shimmerModifier)
                 )
             }
         }

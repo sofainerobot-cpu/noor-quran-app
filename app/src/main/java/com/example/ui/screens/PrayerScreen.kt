@@ -116,10 +116,12 @@ fun PrayerScreen(
     var selectedSubTab by rememberSaveable { mutableIntStateOf(0) } // 0 = Prayer & Qibla, 1 = Hijri Calendar
     var showCityPicker by remember { mutableStateOf(false) }
 
+    // Azimuth is collected inside QiblaCompassCard only (quantized). Collecting
+    // it here recomposed the whole PrayerScreen at sensor rate (~15-60x/sec),
+    // even with the compass off-screen or on the Hijri tab.
     val azimuthFlow = remember(context) {
         LocationAndCompassHelper.observeDeviceAzimuthDegrees(context)
     }
-    val deviceAzimuth by azimuthFlow.collectAsStateWithLifecycle(initialValue = 0f)
 
     // GPS permission requested ONLY when user taps GPS button
     val locationPermissionLauncher = rememberLauncherForActivityResult(
@@ -435,7 +437,7 @@ fun PrayerScreen(
                 item {
                     QiblaCompassCard(
                         qiblaBearingDeg = prayerState.qiblaBearingDeg,
-                        deviceAzimuthDeg = deviceAzimuth,
+                        azimuthFlow = azimuthFlow,
                         distanceKm = prayerState.distanceToMakkahKm,
                         strings = strings,
                         isArabicUi = isArabicUi
@@ -679,11 +681,28 @@ private fun HijriCalendarSection(isArabicUi: Boolean) {
 @Composable
 private fun QiblaCompassCard(
     qiblaBearingDeg: Double,
-    deviceAzimuthDeg: Float,
+    azimuthFlow: kotlinx.coroutines.flow.Flow<Float>,
     distanceKm: Int,
     strings: AppStrings,
     isArabicUi: Boolean
 ) {
+    // Quantize to 0.5 degrees and drop duplicates so a still phone emits nothing.
+    val quantizedAzimuth = remember(azimuthFlow) {
+        azimuthFlow
+            .let { flow ->
+                kotlinx.coroutines.flow.flow {
+                    var last = Float.NaN
+                    flow.collect { deg ->
+                        val q = (deg * 2f).roundToInt() / 2f
+                        if (q != last) {
+                            last = q
+                            emit(q)
+                        }
+                    }
+                }
+            }
+    }
+    val deviceAzimuthDeg by quantizedAzimuth.collectAsStateWithLifecycle(initialValue = 0f)
     val needleAngle = (qiblaBearingDeg.toFloat() - deviceAzimuthDeg + 360f) % 360f
     val isFacingQibla = abs(((needleAngle + 180f) % 360f) - 180f) <= 8f
     val primary = MaterialTheme.colorScheme.primary

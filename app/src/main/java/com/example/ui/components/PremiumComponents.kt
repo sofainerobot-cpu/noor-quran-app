@@ -154,7 +154,7 @@ fun PremiumButton(
                 spotColor = glowColor.copy(alpha = 0.55f)
             )
             .clip(shape)
-            .background(Brush.linearGradient(gradientColors))
+            .background(remember(gradientColors) { Brush.linearGradient(gradientColors) })
             .border(borderStroke, shape)
             .clickable(
                 interactionSource = interactionSource,
@@ -252,7 +252,7 @@ fun PremiumGradientCard(
             spotColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)
         )
         .clip(shape)
-        .background(Brush.linearGradient(gradient))
+        .background(remember(gradient) { Brush.linearGradient(gradient) })
         .border(if (isHighlighted) 1.4.dp else 0.9.dp, borderColor, shape)
 
     val clickableModifier = if (onClick != null) {
@@ -357,13 +357,15 @@ fun <T> FloatingQuranNavBar(
     modifier: Modifier = Modifier
 ) {
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    val containerBrush = Brush.linearGradient(
-        colors = if (isDark) {
-            listOf(Color(0xEE111E1A), Color(0xEE182B25))
-        } else {
-            listOf(Color(0xF2FDF9F0), Color(0xF2F2E9D6))
-        }
-    )
+    val containerBrush = remember(isDark) {
+        Brush.linearGradient(
+            colors = if (isDark) {
+                listOf(Color(0xEE111E1A), Color(0xEE182B25))
+            } else {
+                listOf(Color(0xF2FDF9F0), Color(0xF2F2E9D6))
+            }
+        )
+    }
 
     Box(
         modifier = modifier

@@ -548,7 +548,7 @@ fun HomeScreen(
                         isArabicUi = isArabicUi
                     )
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(quickSurahNumbers) { surahNum ->
+                        items(quickSurahNumbers, key = { it }) { surahNum ->
                             val meta = QuranCatalog.getSurah(surahNum)
                             AssistChip(
                                 onClick = { onOpenSurah(surahNum, 1) },
