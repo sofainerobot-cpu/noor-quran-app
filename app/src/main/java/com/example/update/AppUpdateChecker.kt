@@ -30,13 +30,12 @@ data class AppUpdateInfo(val versionCode: Long, val versionName: String, val cha
  * AND version.json, post the APK in the channel.
  */
 object AppUpdateChecker {
-    const val CHANNEL_URL = "https://t.me/sofainerobot"
+    const val CHANNEL_URL = "https://t.me/sofaineroboot"
     private const val VERSION_URL =
         "https://raw.githubusercontent.com/sofainerobot-cpu/noor-quran-app/main/version.json"
     private const val PREFS = "app_update"
     private const val KEY_LAST_CHECK = "last_check_ms"
     private const val KEY_NOTIFIED_CODE = "notified_code"
-    private const val CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000L
     private const val NOTIFICATION_ID = 7701
     private const val NOTIF_CHANNEL = "app_updates"
 
@@ -50,9 +49,10 @@ object AppUpdateChecker {
         context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "1.0"
     }.getOrDefault("1.0")
 
-    /** Blocking network fetch; call from IO. Returns update info or null. */
+    /** Blocking network fetch; call from IO. Returns update info or null (also null on failure/no update). */
     fun fetchUpdate(context: Context): AppUpdateInfo? = runCatching {
-        val conn = (URL(VERSION_URL).openConnection() as HttpURLConnection).apply {
+        // Cache-buster: raw CDN can serve a stale version.json for minutes.
+        val conn = (URL("$VERSION_URL?t=${System.currentTimeMillis()}").openConnection() as HttpURLConnection).apply {
             connectTimeout = 10_000
             readTimeout = 10_000
             setRequestProperty("User-Agent", "NoorQuran-Android")
@@ -66,15 +66,22 @@ object AppUpdateChecker {
             versionCode = code,
             versionName = json.optString("versionName", code.toString()),
             channelUrl = json.optString("channel", CHANNEL_URL).ifBlank { CHANNEL_URL }
+                // Old version.json pointed at the bot, not the channel.
+                .replace("t.me/sofainerobot", "t.me/sofaineroboot")
         )
     }.getOrNull()
 
     suspend fun check(context: Context, force: Boolean = false): AppUpdateInfo? {
-        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        val now = System.currentTimeMillis()
-        if (!force && now - prefs.getLong(KEY_LAST_CHECK, 0L) < CHECK_INTERVAL_MS) return null
-        val update = withContext(Dispatchers.IO) { fetchUpdate(context) }
-        prefs.edit().putLong(KEY_LAST_CHECK, now).apply()
+        // Always check on app open: the old 6h throttle hid a release
+        // published after the previous check, so no prompt appeared.
+        var update = withContext(Dispatchers.IO) { fetchUpdate(context) }
+        if (update == null) {
+            // One retry for a weak connection / transient failure.
+            kotlinx.coroutines.delay(2_500)
+            update = withContext(Dispatchers.IO) { fetchUpdate(context) }
+        }
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit().putLong(KEY_LAST_CHECK, System.currentTimeMillis()).apply()
         if (update != null) notifyIfNew(context, update)
         return update
     }
@@ -134,7 +141,7 @@ object AppUpdateChecker {
     fun openChannel(context: Context, url: String = CHANNEL_URL) {
         runCatching {
             context.startActivity(
-                Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                Intent(Intent.ACTION_VIEW, Uri.parse(url.replace("t.me/sofainerobot", "t.me/sofaineroboot"))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             )
         }
     }
