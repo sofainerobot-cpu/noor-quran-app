@@ -3,12 +3,12 @@
   "versionName": "1.8",
   "apk": "https://github.com/sofainerobot-cpu/noor-quran-app/releases/download/apk-latest/noor-quran.apk",
   "notes": [
-    "التحديث ولى يتحمّل داخل التطبيق مباشرة بلا تيليغرام",
+    "التحديث ولى يتحمّل داخل التطبيق مباشرة",
     "بطاقة تحديث جديدة: دائرة تقدّم، نسبة، سرعة التحميل وحجم التحديث",
     "إصلاح العدّاد والأذان: ما يوليش بالناقص ويأذّن في وقتو"
   ],
   "notesEn": [
-    "Updates now download inside the app, no Telegram redirect",
+    "Updates now download inside the app directly",
     "New update card: circular progress, percentage, speed and size",
     "Fixed prayer countdown and adhan timing"
   ]
