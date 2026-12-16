@@ -76,9 +76,16 @@ object PrayerCountdownNotification {
                     true
                 )
                 setChronometerCountDown(R.id.prayer_countdown_time, true)
-                if (remainingMs <= NEAR_PRAYER_MS) {
-                    setTextColor(R.id.prayer_countdown_time, Color.rgb(211, 47, 47))
-                }
+                // Explicit colors: theme attrs resolved dark-on-dark in the
+                // notification shade. The layout has its own dark background,
+                // so these stay readable in light and dark system themes.
+                setTextColor(R.id.prayer_countdown_title, Color.WHITE)
+                setTextColor(R.id.prayer_countdown_label, Color.rgb(215, 232, 223))
+                setTextColor(
+                    R.id.prayer_countdown_time,
+                    if (remainingMs <= NEAR_PRAYER_MS) Color.rgb(255, 82, 82)
+                    else Color.rgb(255, 213, 79)
+                )
             }
             val notif = NotificationCompat.Builder(context, CHANNEL_ID)
                 .setSmallIcon(R.mipmap.ic_launcher)
