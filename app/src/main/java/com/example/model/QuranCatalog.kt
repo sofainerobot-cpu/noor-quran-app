@@ -287,16 +287,18 @@ object QuranCatalog {
         val a = ayahNumber.toString().padStart(3, '0')
         val gAyah = globalAyahNumber(surahNumber, ayahNumber)
         return buildList {
+            // Lightest first for instant start on weak connections:
+            // CDN 64kbps ayah (~50KB) before everyayah 128kbps (~147KB).
+            reciter.cdnEditionId?.takeIf { it.isNotBlank() }?.let { cdn ->
+                add("https://cdn.islamic.network/quran/audio/64/$cdn/$gAyah.mp3")
+            }
             if (reciter.everyAyahFolder.isNotBlank() &&
                 (reciter.everyAyahFolder != "Alafasy_128kbps" || reciter.identifier == "ar.alafasy" || reciter.identifier == "ar.alafasy64")
             ) {
                 add("https://everyayah.com/data/${reciter.everyAyahFolder}/$s$a.mp3")
             }
-            reciter.cdnEditionId?.takeIf { it.isNotBlank() }?.let { cdn ->
-                add("https://cdn.islamic.network/quran/audio/64/$cdn/$gAyah.mp3")
-                if (reciter.cdnBitrate != 64) {
-                    add("https://cdn.islamic.network/quran/audio/${reciter.cdnBitrate}/$cdn/$gAyah.mp3")
-                }
+            reciter.cdnEditionId?.takeIf { it.isNotBlank() && reciter.cdnBitrate != 64 }?.let { cdn ->
+                add("https://cdn.islamic.network/quran/audio/${reciter.cdnBitrate}/$cdn/$gAyah.mp3")
             }
             add("https://everyayah.com/data/Alafasy_128kbps/$s$a.mp3")
         }.distinct()
