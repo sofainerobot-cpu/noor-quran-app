@@ -1,13 +1,15 @@
 {
-  "versionCode": 17,
-  "versionName": "1.16",
+  "versionCode": 18,
+  "versionName": "1.17",
   "apk": "https://github.com/sofainerobot-cpu/noor-quran-app/releases/download/apk-latest/noor-quran.apk",
   "notes": [
     "تحسين نصوص بطاقة التحديث بالعربية الفصحى",
-    "إشعارات التحديث والصلاة تتبع لغة التطبيق المختارة"
+    "إشعارات التحديث والصلاة تتبع لغة التطبيق المختارة",
+    "إصلاح قصّ حروف إشعار الصلاة لتظهر كاملة"
   ],
   "notesEn": [
     "Polished the update card wording",
-    "Update and prayer notifications now follow the chosen app language"
+    "Update and prayer notifications now follow the chosen app language",
+    "Fixed clipped letters in the prayer notification"
   ]
 }
