@@ -6,3 +6,14 @@ plugins {
   alias(libs.plugins.secrets) apply false
   alias(libs.plugins.google.services) apply false
 }
+
+gradle.buildFinished {
+    val f = failure
+    if (f != null) {
+        var e: Throwable? = f
+        while (e != null) {
+            println("::error::BUILDFAIL " + (e.message ?: e.toString()).replace("\n", " | ").take(900))
+            e = e.cause
+        }
+    }
+}
