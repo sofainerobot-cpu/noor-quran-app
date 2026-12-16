@@ -20,6 +20,6 @@ gradle.buildFinished {
 
 gradle.taskGraph.whenReady {
     allTasks.forEach { t ->
-        t.doFirst { println("::notice::TASKSTART " + t.path) }
+        if (t.name.contains("minify", true) || t.name.contains("lint", true) || t.name.contains("dex", true) || t.name.contains("package", true) || t.name.contains("shrink", true) || t.name.contains("merge", true)) t.doFirst { println("::notice::TASKSTART " + t.path) }
     }
 }
