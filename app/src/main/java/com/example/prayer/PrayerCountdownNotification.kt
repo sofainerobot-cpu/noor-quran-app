@@ -66,7 +66,7 @@ object PrayerCountdownNotification {
             val label = if (isArabicUi) "الوقت المتبقي" else "Time remaining"
             // Custom layout: label first, live remaining time below it.
             // The system chronometer in the header sat above the label.
-            val views = RemoteViews(context.packageName, R.layout.notification_prayer_countdown).apply {
+            fun makeViews(layout: Int) = RemoteViews(context.packageName, layout).apply {
                 setTextViewText(R.id.prayer_countdown_title, title)
                 setTextViewText(R.id.prayer_countdown_label, label)
                 setChronometer(
@@ -87,12 +87,16 @@ object PrayerCountdownNotification {
                     else Color.rgb(255, 213, 79)
                 )
             }
+            // Collapsed view height is capped by Android: use the compact
+            // layout there so «الوقت المتبقي» + countdown are never cut off.
+            val views = makeViews(R.layout.notification_prayer_countdown_collapsed)
+            val bigViews = makeViews(R.layout.notification_prayer_countdown)
             val notif = NotificationCompat.Builder(context, CHANNEL_ID)
                 .setSmallIcon(R.mipmap.ic_launcher)
                 .setContentTitle(title)
                 .setContentText(label)
                 .setCustomContentView(views)
-                .setCustomBigContentView(views)
+                .setCustomBigContentView(bigViews)
                 .setStyle(NotificationCompat.DecoratedCustomViewStyle())
                 .setShowWhen(false)
                 .setOngoing(true)
