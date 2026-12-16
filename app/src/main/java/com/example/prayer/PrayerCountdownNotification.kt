@@ -7,7 +7,10 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Color
 import android.os.Build
+import android.os.SystemClock
+import android.widget.RemoteViews
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import com.example.MainActivity
@@ -22,6 +25,7 @@ import com.example.R
 object PrayerCountdownNotification {
     private const val CHANNEL_ID = "prayer_countdown_channel"
     const val NOTIFICATION_ID = 9043
+    private const val NEAR_PRAYER_MS = 30 * 60 * 1000L
 
     fun show(context: Context, prayerNameAr: String, prayerNameEn: String, targetEpochMs: Long, isArabicUi: Boolean) {
         runCatching {
@@ -58,14 +62,32 @@ object PrayerCountdownNotification {
             } else {
                 "Next prayer: $prayerNameEn"
             }
+            val remainingMs = (targetEpochMs - System.currentTimeMillis()).coerceAtLeast(0L)
+            val label = if (isArabicUi) "الوقت المتبقي" else "Time remaining"
+            // Custom layout: label first, live remaining time below it.
+            // The system chronometer in the header sat above the label.
+            val views = RemoteViews(context.packageName, R.layout.notification_prayer_countdown).apply {
+                setTextViewText(R.id.prayer_countdown_title, title)
+                setTextViewText(R.id.prayer_countdown_label, label)
+                setChronometer(
+                    R.id.prayer_countdown_time,
+                    SystemClock.elapsedRealtime() + remainingMs,
+                    null,
+                    true
+                )
+                setChronometerCountDown(R.id.prayer_countdown_time, true)
+                if (remainingMs <= NEAR_PRAYER_MS) {
+                    setTextColor(R.id.prayer_countdown_time, Color.rgb(211, 47, 47))
+                }
+            }
             val notif = NotificationCompat.Builder(context, CHANNEL_ID)
                 .setSmallIcon(R.mipmap.ic_launcher)
                 .setContentTitle(title)
-                .setContentText(if (isArabicUi) "الوقت المتبقي" else "Time remaining")
-                .setWhen(targetEpochMs)
-                .setShowWhen(true)
-                .setUsesChronometer(true)
-                .setChronometerCountDown(true)
+                .setContentText(label)
+                .setCustomContentView(views)
+                .setCustomBigContentView(views)
+                .setStyle(NotificationCompat.DecoratedCustomViewStyle())
+                .setShowWhen(false)
                 .setOngoing(true)
                 .setSilent(true)
                 .setOnlyAlertOnce(true)

@@ -37,8 +37,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.ExpandLess
-import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Fingerprint
 import androidx.compose.material.icons.filled.Healing
@@ -746,9 +744,7 @@ private fun AllahNameCard(
     item: AllahNameItem,
     isArabicUi: Boolean
 ) {
-    var expanded by remember(item.number) { mutableStateOf(false) }
     PremiumGradientCard(
-        onClick = { expanded = !expanded },
         modifier = Modifier
             .fillMaxWidth()
             .testTag("name99_card_${item.number}")
@@ -785,27 +781,12 @@ private fun AllahNameCard(
                         fontWeight = FontWeight.SemiBold
                     )
                 }
-                if (expanded) {
-                    Text(
-                        text = if (isArabicUi) item.meaningAr else "${item.meaningEn} — ${item.meaningAr}",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.testTag("name99_meaning_${item.number}")
-                    )
-                }
+                Text(
+                    text = if (isArabicUi) item.meaningAr else "${item.meaningEn} — ${item.meaningAr}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
-            Icon(
-                imageVector = if (expanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
-                contentDescription = if (expanded) {
-                    if (isArabicUi) "إخفاء الشرح" else "Hide explanation"
-                } else {
-                    if (isArabicUi) "إظهار الشرح" else "Show explanation"
-                },
-                tint = MaterialTheme.colorScheme.secondary,
-                modifier = Modifier
-                    .size(26.dp)
-                    .testTag("name99_expand_${item.number}")
-            )
         }
     }
 }
