@@ -26,6 +26,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -301,32 +302,40 @@ fun SettingsSheet(
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 // Font sizes
                 Column {
+                    var localArabicSize by remember(settings.arabicFontSizeSp) {
+                        mutableFloatStateOf(settings.arabicFontSizeSp)
+                    }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Text(strings.arabicFontSizeLabel, style = MaterialTheme.typography.titleSmall)
-                        Text("${settings.arabicFontSizeSp.roundToInt()} sp", style = MaterialTheme.typography.labelLarge)
+                        Text("${localArabicSize.roundToInt()} sp", style = MaterialTheme.typography.labelLarge)
                     }
                     Slider(
-                        value = settings.arabicFontSizeSp,
-                        onValueChange = onArabicSizeChange,
+                        value = localArabicSize,
+                        onValueChange = { localArabicSize = it },
+                        onValueChangeFinished = { onArabicSizeChange(localArabicSize) },
                         valueRange = 20f..44f,
                         modifier = Modifier.testTag("arabic_size_slider")
                     )
                 }
 
                 Column {
+                    var localTranslationSize by remember(settings.translationFontSizeSp) {
+                        mutableFloatStateOf(settings.translationFontSizeSp)
+                    }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Text(strings.translationFontSizeLabel, style = MaterialTheme.typography.titleSmall)
-                        Text("${settings.translationFontSizeSp.roundToInt()} sp", style = MaterialTheme.typography.labelLarge)
+                        Text("${localTranslationSize.roundToInt()} sp", style = MaterialTheme.typography.labelLarge)
                     }
                     Slider(
-                        value = settings.translationFontSizeSp,
-                        onValueChange = onTranslationSizeChange,
+                        value = localTranslationSize,
+                        onValueChange = { localTranslationSize = it },
+                        onValueChangeFinished = { onTranslationSizeChange(localTranslationSize) },
                         valueRange = 12f..24f,
                         modifier = Modifier.testTag("translation_size_slider")
                     )

@@ -274,7 +274,12 @@ object QuranCatalog {
             }
             val cdn = reciter.cdnEditionId
             if (!cdn.isNullOrBlank()) {
-                add("https://cdn.islamic.network/quran/audio-surah/${reciter.cdnBitrate}/$cdn/$surahNumber.mp3")
+                // 64kbps first: starts roughly twice as fast on weak
+                // connections; recitation stays clear.
+                add("https://cdn.islamic.network/quran/audio-surah/64/$cdn/$surahNumber.mp3")
+                if (reciter.cdnBitrate != 64) {
+                    add("https://cdn.islamic.network/quran/audio-surah/${reciter.cdnBitrate}/$cdn/$surahNumber.mp3")
+                }
             }
         }
     }
@@ -291,9 +296,9 @@ object QuranCatalog {
                 add("https://everyayah.com/data/${reciter.everyAyahFolder}/$s$a.mp3")
             }
             reciter.cdnEditionId?.takeIf { it.isNotBlank() }?.let { cdn ->
-                add("https://cdn.islamic.network/quran/audio/${reciter.cdnBitrate}/$cdn/$gAyah.mp3")
+                add("https://cdn.islamic.network/quran/audio/64/$cdn/$gAyah.mp3")
                 if (reciter.cdnBitrate != 64) {
-                    add("https://cdn.islamic.network/quran/audio/64/$cdn/$gAyah.mp3")
+                    add("https://cdn.islamic.network/quran/audio/${reciter.cdnBitrate}/$cdn/$gAyah.mp3")
                 }
             }
             add("https://everyayah.com/data/Alafasy_128kbps/$s$a.mp3")

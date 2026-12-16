@@ -64,6 +64,7 @@ class AudioRecitationController(
     private var mediaPlayer: MediaPlayer? = null
     private var progressJob: Job? = null
     private var pauseDelayJob: Job? = null
+    private var prepareTimeoutJob: Job? = null
     private var playbackGeneration = 0L
 
     fun playAyah(
@@ -397,6 +398,7 @@ class AudioRecitationController(
 
         val candidate = candidates[candidateIndex]
         stopProgressTicker()
+        prepareTimeoutJob?.cancel()
         releasePlayer()
 
         var handledFailure = false
@@ -420,6 +422,7 @@ class AudioRecitationController(
                     .build()
             )
             setOnPreparedListener { mp ->
+                prepareTimeoutJob?.cancel()
                 if (generation != playbackGeneration) {
                     runCatching { mp.release() }
                     return@setOnPreparedListener
@@ -463,6 +466,17 @@ class AudioRecitationController(
                 player.prepareAsync()
             }.onFailure {
                 tryFallback()
+            }
+        }
+        // Remote source that does not start within 5s (weak connection,
+        // huge full-surah file) -> fall back to the next, lighter source
+        // instead of spinning forever.
+        if (candidate.source.startsWith("http")) {
+            prepareTimeoutJob = scope.launch {
+                delay(5000)
+                if (generation == playbackGeneration && _state.value.isBuffering) {
+                    tryFallback()
+                }
             }
         }
     }

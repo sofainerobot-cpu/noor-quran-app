@@ -166,10 +166,28 @@ fun ReaderScreen(
             .toSet()
     }
 
-    val arabicFont = when {
-        settings.mushafPageStyle == MushafPageStyle.INDOPAK -> ScheherazadeFontFamily
-        settings.scriptStyle == ArabicScriptStyle.UTHMANI -> AmiriFontFamily
+    // Script/font choice always takes effect (mushaf page style only
+    // changes the mushaf page layout, it must not mask the font choice).
+    val arabicFont = when (settings.scriptStyle) {
+        ArabicScriptStyle.UTHMANI -> AmiriFontFamily
         else -> ScheherazadeFontFamily
+    }
+
+    // Auto-scroll with audio (Settings toggle): follow the playing ayah.
+    LaunchedEffect(
+        settings.autoScrollAudio,
+        audioState.isActive,
+        audioState.surahNumber,
+        audioState.ayahNumber
+    ) {
+        if (settings.autoScrollAudio && audioState.isActive &&
+            audioState.surahNumber == readerState.surahNumber &&
+            settings.readingMode != ReadingMode.MUSHAF_FLOW &&
+            settings.readingMode != ReadingMode.TAJWEED_MUSHAF
+        ) {
+            // Banner is item 0, ayah N is item N.
+            runCatching { listState.scrollToItem(audioState.ayahNumber) }
+        }
     }
 
     LaunchedEffect(readerState.scrollSignal, readerState.loadState) {

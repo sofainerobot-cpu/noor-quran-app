@@ -80,12 +80,23 @@ fun AdhanVoicePicker(
     }
 
     fun togglePreview(voice: AdhanVoice) {
-        if (playingId == voice.id || loadingId == voice.id) {
+        if (playingId == voice.id) {
             stopPreview()
             return
         }
         stopPreview()
-        loadingId = voice.id
+        // Bundled 20s preview clip (~118KB in res/raw): plays instantly,
+        // no network. Streaming the full 3-5MB recording spun for ages
+        // on a weak connection.
+        val resId = when (voice.id) {
+            "alafasy" -> com.example.R.raw.adhan_preview_alafasy
+            "alafasy_dubai" -> com.example.R.raw.adhan_preview_alafasy_dubai
+            "alafasy_2" -> com.example.R.raw.adhan_preview_alafasy_2
+            "nafees" -> com.example.R.raw.adhan_preview_nafees
+            "zahrani" -> com.example.R.raw.adhan_preview_zahrani
+            "ozcan" -> com.example.R.raw.adhan_preview_ozcan
+            else -> 0
+        }
         runCatching {
             player.setAudioAttributes(
                 AudioAttributes.Builder()
@@ -93,23 +104,20 @@ fun AdhanVoicePicker(
                     .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
                     .build()
             )
-            val local = AdhanAudioStore.localFile(context, voice)
-            if (AdhanAudioStore.isDownloaded(context, voice)) {
-                player.setDataSource(local.absolutePath)
+            if (resId != 0) {
+                context.resources.openRawResourceFd(resId).use { afd ->
+                    player.setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
+                }
+            } else if (AdhanAudioStore.isDownloaded(context, voice)) {
+                player.setDataSource(AdhanAudioStore.localFile(context, voice).absolutePath)
             } else {
                 player.setDataSource(voice.url)
             }
-            player.setOnPreparedListener {
-                loadingId = null
-                playingId = voice.id
-                it.start()
-            }
             player.setOnCompletionListener { stopPreview() }
-            player.setOnErrorListener { _, _, _ ->
-                stopPreview()
-                true
-            }
-            player.prepareAsync()
+            player.setOnErrorListener { _, _, _ -> stopPreview(); true }
+            player.prepare() // local clip: instant
+            player.start()
+            playingId = voice.id
         }.onFailure { stopPreview() }
     }
 
