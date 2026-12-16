@@ -30,18 +30,17 @@ data class UpdateDownloadProgress(
     val bytesPerSecond: Long
 )
 
-data class AppUpdateInfo(val versionCode: Long, val versionName: String, val channelUrl: String, val apkUrl: String = AppUpdateChecker.APK_URL, val notes: List<String> = emptyList(), val notesEn: List<String> = emptyList())
+data class AppUpdateInfo(val versionCode: Long, val versionName: String, val apkUrl: String = AppUpdateChecker.APK_URL, val notes: List<String> = emptyList(), val notesEn: List<String> = emptyList())
 
 /**
  * Update check against version.json in the app's GitHub repo. When a newer
  * versionCode exists, the user is prompted in-app and by notification;
  * tapping downloads the APK from GitHub inside the app (progress shown)
- * and triggers the system installer directly — no Telegram redirect.
+ * and triggers the system installer directly — in-app only.
  * To ship an update: bump versionCode/versionName in app/build.gradle.kts
  * AND version.json (apk field = GitHub release asset).
  */
 object AppUpdateChecker {
-    const val CHANNEL_URL = "https://t.me/sofaineroboot"
     const val APK_URL =
         "https://github.com/sofainerobot-cpu/noor-quran-app/releases/download/apk-latest/noor-quran.apk"
     const val EXTRA_OPEN_UPDATE = "open_update"
@@ -79,9 +78,6 @@ object AppUpdateChecker {
         AppUpdateInfo(
             versionCode = code,
             versionName = json.optString("versionName", code.toString()),
-            channelUrl = json.optString("channel", CHANNEL_URL).ifBlank { CHANNEL_URL }
-                // Old version.json pointed at the bot, not the channel.
-                .replace("t.me/sofainerobot", "t.me/sofaineroboot"),
             apkUrl = json.optString("apk", APK_URL).ifBlank { APK_URL },
             notes = json.optJSONArray("notes")?.let { arr ->
                 List(arr.length()) { arr.optString(it) }.filter { it.isNotBlank() }
@@ -289,13 +285,6 @@ object AppUpdateChecker {
         }.getOrDefault(InstallResult.FAILED)
     }
 
-    fun openChannel(context: Context, url: String = CHANNEL_URL) {
-        runCatching {
-            context.startActivity(
-                Intent(Intent.ACTION_VIEW, Uri.parse(url.replace("t.me/sofainerobot", "t.me/sofaineroboot"))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            )
-        }
-    }
 }
 
 class AppUpdateReceiver : BroadcastReceiver() {
