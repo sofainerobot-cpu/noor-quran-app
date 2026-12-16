@@ -62,42 +62,6 @@ object AdhanVoices {
             url = "https://github.com/sofainerobot-cpu/noor-quran-app/releases/download/adhan-clean-v2/adhan_abdulbasit.mp3"
         ),
         AdhanVoice(
-            id = "minshawi",
-            nameAr = "محمد صديق المنشاوي",
-            nameEn = "Mohamed Siddiq El-Minshawi",
-            url = "https://github.com/sofainerobot-cpu/noor-quran-app/releases/download/adhan-clean-v2/adhan_minshawi.mp3"
-        ),
-        AdhanVoice(
-            id = "husary",
-            nameAr = "محمود خليل الحصري",
-            nameEn = "Mahmoud Khalil Al-Husary",
-            url = "https://github.com/sofainerobot-cpu/noor-quran-app/releases/download/adhan-clean-v2/adhan_husary.mp3"
-        ),
-        AdhanVoice(
-            id = "mustafa_ismail",
-            nameAr = "مصطفى إسماعيل",
-            nameEn = "Mustafa Ismail",
-            url = "https://github.com/sofainerobot-cpu/noor-quran-app/releases/download/adhan-clean-v2/adhan_mustafa_ismail.mp3"
-        ),
-        AdhanVoice(
-            id = "bahtimi",
-            nameAr = "كامل يوسف البهتيمي",
-            nameEn = "Kamil Yusuf al-Bahtimi",
-            url = "https://github.com/sofainerobot-cpu/noor-quran-app/releases/download/adhan-clean-v2/adhan_bahtimi.mp3"
-        ),
-        AdhanVoice(
-            id = "banna",
-            nameAr = "محمود علي البنا",
-            nameEn = "Mahmoud Ali al-Banna",
-            url = "https://github.com/sofainerobot-cpu/noor-quran-app/releases/download/adhan-clean-v2/adhan_banna.mp3"
-        ),
-        AdhanVoice(
-            id = "fashni",
-            nameAr = "طه الفشني",
-            nameEn = "Taha al-Fashni",
-            url = "https://github.com/sofainerobot-cpu/noor-quran-app/releases/download/adhan-clean-v2/adhan_fashni.mp3"
-        ),
-        AdhanVoice(
             id = "qatami",
             nameAr = "ناصر القطامي",
             nameEn = "Nasir al-Qatami",
