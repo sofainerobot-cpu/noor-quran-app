@@ -111,10 +111,15 @@ object AppUpdateChecker {
     }
 
     fun showNotification(context: Context, update: AppUpdateInfo) {
+        val arabic = com.example.prayer.PrayerAlarmStore.isArabicUi(context)
         val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             nm.createNotificationChannel(
-                NotificationChannel(NOTIF_CHANNEL, "تحديثات التطبيق", NotificationManager.IMPORTANCE_DEFAULT)
+                NotificationChannel(
+                    NOTIF_CHANNEL,
+                    if (arabic) "تحديثات التطبيق" else "App updates",
+                    NotificationManager.IMPORTANCE_DEFAULT
+                )
             )
         }
         val openIntent = Intent(context, com.example.MainActivity::class.java)
@@ -126,11 +131,16 @@ object AppUpdateChecker {
         )
         val notification = NotificationCompat.Builder(context, NOTIF_CHANNEL)
             .setSmallIcon(com.example.R.mipmap.ic_launcher)
-            .setContentTitle("تحديث جديد لنور القرآن 🌙")
-            .setContentText("النسخة ${update.versionName} متاحة — اضغط للتحديث داخل التطبيق")
+            .setContentTitle(if (arabic) "تحديث جديد لنور القرآن 🌙" else "New Noor Quran update 🌙")
+            .setContentText(
+                if (arabic) "الإصدار ${update.versionName} متاح — اضغط للتحديث"
+                else "Version ${update.versionName} is available — tap to update"
+            )
             .setStyle(
-                NotificationCompat.BigTextStyle()
-                    .bigText("النسخة ${update.versionName} من تطبيق نور القرآن متاحة. اضغط هنا لتنزيل التحديث داخل التطبيق وتثبيته مباشرة.")
+                NotificationCompat.BigTextStyle().bigText(
+                    if (arabic) "الإصدار ${update.versionName} من تطبيق نور القرآن متاح. اضغط لعرض ما الجديد في هذا التحديث."
+                    else "Noor Quran version ${update.versionName} is available. Tap to see what's new in this update."
+                )
             )
             .setContentIntent(pending)
             .setAutoCancel(true)

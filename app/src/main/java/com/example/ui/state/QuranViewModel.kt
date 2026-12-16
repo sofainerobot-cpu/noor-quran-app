@@ -1041,7 +1041,15 @@ class QuranViewModel(application: Application) : AndroidViewModel(application) {
     fun setThemeMode(mode: AppThemeMode) = viewModelScope.launch { prefs.setThemeMode(mode) }
     fun setAccentStyle(style: AccentStyle) = viewModelScope.launch { prefs.setAccentStyle(style) }
     fun setMushafPageStyle(style: MushafPageStyle) = viewModelScope.launch { prefs.setMushafPageStyle(style) }
-    fun setAppLanguage(language: AppLanguage) = viewModelScope.launch { prefs.setAppLanguage(language) }
+    fun setAppLanguage(language: AppLanguage) = viewModelScope.launch {
+        prefs.setAppLanguage(language)
+        // Keep notification language in sync and re-post the prayer
+        // notification immediately in the newly chosen language.
+        com.example.prayer.PrayerAlarmStore.saveToggles(
+            getApplication(), null, null, language == AppLanguage.ARABIC
+        )
+        com.example.prayer.PrayerAlarmStore.refreshCountdown(getApplication())
+    }
     fun setReadingMode(mode: ReadingMode) = viewModelScope.launch { prefs.setReadingMode(mode) }
     fun setScriptStyle(style: ArabicScriptStyle) = viewModelScope.launch { prefs.setScriptStyle(style) }
     fun setArabicFontSize(sizeSp: Float) = viewModelScope.launch { prefs.setArabicFontSize(sizeSp) }

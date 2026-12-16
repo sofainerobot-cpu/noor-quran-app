@@ -62,8 +62,8 @@ class AdhanPlaybackService : Service() {
 
         val notification = NotificationCompat.Builder(this, AdhanReceiver.CHANNEL_ID)
             .setSmallIcon(R.mipmap.ic_launcher)
-            .setContentTitle("حان وقت صلاة $prayerAr • $prayerEn")
-            .setContentText("حيّ على الصلاة — $prayerTime")
+            .setContentTitle(if (PrayerAlarmStore.isArabicUi(this)) "حان وقت صلاة $prayerAr" else "Time for $prayerEn prayer")
+            .setContentText(if (PrayerAlarmStore.isArabicUi(this)) "حيّ على الصلاة — $prayerTime" else "Come to prayer — $prayerTime")
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setContentIntent(launchPending)
@@ -73,7 +73,7 @@ class AdhanPlaybackService : Service() {
             .setFullScreenIntent(launchPending, true)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setOngoing(true)
-            .addAction(0, "إيقاف الأذان", stopPending)
+            .addAction(0, if (PrayerAlarmStore.isArabicUi(this)) "إيقاف الأذان" else "Stop adhan", stopPending)
             .build()
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {

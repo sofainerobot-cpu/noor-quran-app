@@ -59,8 +59,8 @@ class AdhanReceiver : BroadcastReceiver() {
 
         val builder = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.mipmap.ic_launcher)
-            .setContentTitle("حان وقت صلاة $prayerNameAr • $prayerNameEn")
-            .setContentText("حيّ على الصلاة — $prayerTime")
+            .setContentTitle(if (PrayerAlarmStore.isArabicUi(context)) "حان وقت صلاة $prayerNameAr" else "Time for $prayerNameEn prayer")
+            .setContentText(if (PrayerAlarmStore.isArabicUi(context)) "حيّ على الصلاة — $prayerTime" else "Come to prayer — $prayerTime")
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setAutoCancel(true)
             .setVibrate(longArrayOf(0, 400, 200, 400))

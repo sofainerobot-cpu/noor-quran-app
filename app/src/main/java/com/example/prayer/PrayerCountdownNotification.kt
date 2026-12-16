@@ -79,8 +79,9 @@ object PrayerCountdownNotification {
                 "Next prayer: $prayerNameEn$timeSuffix"
             }
             // Salatuk-style meta line: Hijri date | city.
-            val city = PrayerAlarmStore.cityLabel(context)
-                .substringBefore(" /").trim()
+            val rawCity = PrayerAlarmStore.cityLabel(context)
+            val city = if (isArabicUi) rawCity.substringBefore(" /").trim()
+                else rawCity.substringAfter(" /", rawCity).trim()
             val hijri = PrayerAlarmStore.hijriLabel(context, isArabicUi)
             val meta = listOf(hijri, city).filter { it.isNotBlank() }.joinToString("  |  ")
             val last = PrayerAlarmStore.lastSlot(context)

@@ -586,25 +586,26 @@ fun QuranAppRoot(
                                         fontWeight = FontWeight.Bold
                                     )
                                 }
-                                Spacer(Modifier.height(10.dp))
-                                Text(
-                                    when {
-                                        needPermission -> if (isArabicUi)
-                                            "اسمح للتطبيق بتثبيت التحديثات من الإعدادات، ثم اضغط «تثبيت الآن»."
-                                        else "Allow this app to install updates in settings, then tap Install now."
-                                        updateError -> if (isArabicUi)
-                                            "تعذّر تنزيل التحديث. تحقق من الاتصال وحاول مجددًا."
-                                        else "Download failed. Check your connection and retry."
-                                        downloading -> if (isArabicUi) "جارٍ تنزيل التحديث داخل التطبيق…"
-                                        else "Downloading the update inside the app…"
-                                        else -> if (isArabicUi)
-                                            "سيتم تنزيله هنا أمامك وتثبيته مباشرة، دون مغادرة التطبيق."
-                                        else "It downloads right here and installs directly."
-                                    },
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    textAlign = TextAlign.Center
-                                )
+                                val statusText = when {
+                                    needPermission -> if (isArabicUi)
+                                        "اسمح للتطبيق بتثبيت التحديثات من الإعدادات، ثم اضغط «تثبيت الآن»."
+                                    else "Allow this app to install updates in settings, then tap Install now."
+                                    updateError -> if (isArabicUi)
+                                        "تعذّر تنزيل التحديث. تحقق من الاتصال وحاول مجددًا."
+                                    else "Download failed. Check your connection and retry."
+                                    downloading -> if (isArabicUi) "جارٍ تنزيل التحديث…"
+                                    else "Downloading the update…"
+                                    else -> null
+                                }
+                                if (statusText != null) {
+                                    Spacer(Modifier.height(10.dp))
+                                    Text(
+                                        statusText,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        textAlign = TextAlign.Center
+                                    )
+                                }
                                 val changeNotes = if (isArabicUi) update.notes else update.notesEn.ifEmpty { update.notes }
                                 if (changeNotes.isNotEmpty() && !downloading) {
                                     Spacer(Modifier.height(14.dp))
