@@ -77,6 +77,24 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.window.Dialog
+import com.example.update.UpdateDownloadProgress
 import kotlin.math.sqrt
 
 class MainActivity : ComponentActivity() {
@@ -492,16 +510,73 @@ fun QuranAppRoot(
 
                 availableUpdate?.let { update ->
                     var downloading by remember(update.versionCode) { mutableStateOf(false) }
-                    var progress by remember(update.versionCode) { mutableStateOf<Float?>(null) }
+                    var progress by remember(update.versionCode) { mutableStateOf<UpdateDownloadProgress?>(null) }
+                    var apkSize by remember(update.versionCode) { mutableStateOf(0L) }
                     var downloadedFile by remember(update.versionCode) { mutableStateOf<java.io.File?>(null) }
                     var updateError by remember(update.versionCode) { mutableStateOf(false) }
                     var needPermission by remember(update.versionCode) { mutableStateOf(false) }
                     val updateScope = rememberCoroutineScope()
-                    AlertDialog(
-                        onDismissRequest = { if (!downloading) availableUpdate = null },
-                        title = { Text(if (isArabicUi) "تحديث جديد 🌙" else "New update 🌙") },
-                        text = {
-                            Column {
+                    LaunchedEffect(update.versionCode) {
+                        apkSize = AppUpdateChecker.fetchApkSize(update)
+                    }
+                    fun fmtMb(bytes: Long): String =
+                        if (bytes <= 0L) "—" else String.format(java.util.Locale.US, "%.1f MB", bytes / 1048576.0)
+                    fun fmtSpeed(bps: Long): String = when {
+                        bps <= 0L -> "—"
+                        bps < 1024L -> "$bps B/s"
+                        bps < 1048576L -> String.format(java.util.Locale.US, "%.0f KB/s", bps / 1024.0)
+                        else -> String.format(java.util.Locale.US, "%.1f MB/s", bps / 1048576.0)
+                    }
+                    Dialog(onDismissRequest = { if (!downloading) availableUpdate = null }) {
+                        Card(
+                            shape = RoundedCornerShape(28.dp),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(24.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                Box(
+                                    modifier = Modifier.size(64.dp)
+                                        .clip(CircleShape)
+                                        .background(MaterialTheme.colorScheme.primaryContainer),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text("🌙", style = MaterialTheme.typography.headlineMedium)
+                                }
+                                Spacer(Modifier.height(14.dp))
+                                Text(
+                                    if (isArabicUi) "تحديث جديد" else "New update",
+                                    style = MaterialTheme.typography.headlineSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    textAlign = TextAlign.Center
+                                )
+                                Spacer(Modifier.height(8.dp))
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.Center
+                                ) {
+                                    Text(
+                                        "v${AppUpdateChecker.currentVersionName(context)}",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Text(
+                                        if (isArabicUi) "  ←  " else "  →  ",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = MaterialTheme.colorScheme.secondary,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Text(
+                                        "v${update.versionName}",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                                Spacer(Modifier.height(10.dp))
                                 Text(
                                     when {
                                         needPermission -> if (isArabicUi)
@@ -510,70 +585,115 @@ fun QuranAppRoot(
                                         updateError -> if (isArabicUi)
                                             "ما قدرناش نحمّلو التحديث. تأكد من الكنكسيو وعاود."
                                         else "Download failed. Check your connection and retry."
-                                        downloading -> if (isArabicUi)
-                                            "راه يتحمّل التحديث داخل التطبيق… ${progress?.let { (it * 100).toInt().toString() + "%" } ?: ""}"
-                                        else "Downloading the update inside the app… ${progress?.let { (it * 100).toInt().toString() + "%" } ?: ""}"
+                                        downloading -> if (isArabicUi) "راه يتحمّل التحديث داخل التطبيق…"
+                                        else "Downloading the update inside the app…"
                                         else -> if (isArabicUi)
-                                            "النسخة ${update.versionName} من نور القرآن واجدة. اضغط «تحديث الآن» يتحمّل هنا قدامك ويتثبت مباشرة."
-                                        else "Version ${update.versionName} of Noor Quran is available. Tap Update to download it here and install directly."
-                                    }
+                                            "يتحمّل هنا قدامك ويتثبت مباشرة، بلا ما تروح حتى بلاصة."
+                                        else "It downloads right here and installs directly."
+                                    },
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    textAlign = TextAlign.Center
                                 )
-                                if (downloading) {
-                                    val pr = progress
-                                    if (pr != null) LinearProgressIndicator(
-                                        progress = { pr },
-                                        modifier = Modifier.fillMaxWidth().padding(top = 12.dp)
-                                    ) else LinearProgressIndicator(
-                                        modifier = Modifier.fillMaxWidth().padding(top = 12.dp)
+                                Spacer(Modifier.height(18.dp))
+                                if (downloading || downloadedFile != null) {
+                                    val frac = progress?.fraction
+                                    Box(contentAlignment = Alignment.Center) {
+                                        if (frac != null) CircularProgressIndicator(
+                                            progress = { frac },
+                                            modifier = Modifier.size(132.dp),
+                                            strokeWidth = 10.dp,
+                                            color = MaterialTheme.colorScheme.secondary,
+                                            trackColor = MaterialTheme.colorScheme.surfaceVariant
+                                        ) else CircularProgressIndicator(
+                                            modifier = Modifier.size(132.dp),
+                                            strokeWidth = 10.dp,
+                                            color = MaterialTheme.colorScheme.secondary,
+                                            trackColor = MaterialTheme.colorScheme.surfaceVariant
+                                        )
+                                        Text(
+                                            frac?.let { "${(it * 100).toInt()}%" } ?: "…",
+                                            style = MaterialTheme.typography.headlineMedium,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.primary
+                                        )
+                                    }
+                                    Spacer(Modifier.height(14.dp))
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Text(
+                                            (if (isArabicUi) "السرعة: " else "Speed: ") +
+                                                fmtSpeed(progress?.bytesPerSecond ?: 0L),
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                        Text(
+                                            fmtMb(progress?.downloadedBytes ?: 0L) + " / " +
+                                                fmtMb(if ((progress?.totalBytes ?: 0L) > 0L) progress!!.totalBytes else apkSize),
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                } else {
+                                    Text(
+                                        (if (isArabicUi) "حجم التحديث: " else "Update size: ") + fmtMb(apkSize),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
-                            }
-                        },
-                        confirmButton = {
-                            TextButton(
-                                enabled = !downloading,
-                                onClick = {
-                                    val ready = downloadedFile
-                                    if (ready != null) {
-                                        when (AppUpdateChecker.installApk(context, ready)) {
-                                            AppUpdateChecker.InstallResult.NEED_PERMISSION -> needPermission = true
-                                            AppUpdateChecker.InstallResult.STARTED -> { needPermission = false; availableUpdate = null }
-                                            AppUpdateChecker.InstallResult.FAILED -> updateError = true
-                                        }
-                                    } else {
-                                        downloading = true; updateError = false; progress = null
-                                        updateScope.launch {
-                                            runCatching {
-                                                AppUpdateChecker.downloadApk(context, update) { progress = it }
-                                            }.onSuccess { file ->
-                                                downloadedFile = file; downloading = false
-                                                when (AppUpdateChecker.installApk(context, file)) {
-                                                    AppUpdateChecker.InstallResult.NEED_PERMISSION -> needPermission = true
-                                                    AppUpdateChecker.InstallResult.STARTED -> availableUpdate = null
-                                                    AppUpdateChecker.InstallResult.FAILED -> updateError = true
+                                Spacer(Modifier.height(22.dp))
+                                Button(
+                                    enabled = !downloading,
+                                    modifier = Modifier.fillMaxWidth().height(52.dp),
+                                    shape = RoundedCornerShape(16.dp),
+                                    onClick = {
+                                        val ready = downloadedFile
+                                        if (ready != null) {
+                                            when (AppUpdateChecker.installApk(context, ready)) {
+                                                AppUpdateChecker.InstallResult.NEED_PERMISSION -> needPermission = true
+                                                AppUpdateChecker.InstallResult.STARTED -> { needPermission = false; availableUpdate = null }
+                                                AppUpdateChecker.InstallResult.FAILED -> updateError = true
+                                            }
+                                        } else {
+                                            downloading = true; updateError = false; progress = null
+                                            updateScope.launch {
+                                                runCatching {
+                                                    AppUpdateChecker.downloadApk(context, update) { progress = it }
+                                                }.onSuccess { file ->
+                                                    downloadedFile = file; downloading = false
+                                                    when (AppUpdateChecker.installApk(context, file)) {
+                                                        AppUpdateChecker.InstallResult.NEED_PERMISSION -> needPermission = true
+                                                        AppUpdateChecker.InstallResult.STARTED -> availableUpdate = null
+                                                        AppUpdateChecker.InstallResult.FAILED -> updateError = true
+                                                    }
+                                                }.onFailure {
+                                                    downloading = false; updateError = true
                                                 }
-                                            }.onFailure {
-                                                downloading = false; updateError = true
                                             }
                                         }
                                     }
+                                ) {
+                                    Text(
+                                        when {
+                                            downloading -> if (isArabicUi) "راه يتحمّل…" else "Downloading…"
+                                            downloadedFile != null -> if (isArabicUi) "تثبيت الآن" else "Install now"
+                                            updateError -> if (isArabicUi) "عاود التحميل" else "Retry"
+                                            else -> if (isArabicUi) "تحديث الآن" else "Update now"
+                                        },
+                                        fontWeight = FontWeight.Bold
+                                    )
                                 }
-                            ) {
-                                Text(
-                                    when {
-                                        downloadedFile != null -> if (isArabicUi) "تثبيت الآن" else "Install now"
-                                        updateError -> if (isArabicUi) "عاود التحميل" else "Retry"
-                                        else -> if (isArabicUi) "تحديث الآن" else "Update now"
+                                if (!downloading) {
+                                    Spacer(Modifier.height(6.dp))
+                                    TextButton(onClick = { availableUpdate = null }) {
+                                        Text(if (isArabicUi) "لاحقًا" else "Later")
                                     }
-                                )
-                            }
-                        },
-                        dismissButton = {
-                            if (!downloading) TextButton(onClick = { availableUpdate = null }) {
-                                Text(if (isArabicUi) "لاحقًا" else "Later")
+                                }
                             }
                         }
-                    )
+                    }
                 }
 
                 if (showSplash) {

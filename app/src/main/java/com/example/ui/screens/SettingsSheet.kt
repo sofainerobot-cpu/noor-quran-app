@@ -702,7 +702,7 @@ fun SettingsSheet(
                                     runCatching {
                                         com.example.update.AppUpdateChecker.downloadApk(ctx, update) { pr ->
                                             updateStatus = (if (isArabicUi) "راه يتحمّل التحديث… " else "Downloading update… ") +
-                                                (pr?.let { (it * 100).toInt().toString() + "%" } ?: "")
+                                                (pr.fraction?.let { (it * 100).toInt().toString() + "%" } ?: "")
                                         }
                                     }.onSuccess { file ->
                                         when (com.example.update.AppUpdateChecker.installApk(ctx, file)) {

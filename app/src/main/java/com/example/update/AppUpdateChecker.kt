@@ -23,6 +23,13 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 
+data class UpdateDownloadProgress(
+    val fraction: Float?,
+    val downloadedBytes: Long,
+    val totalBytes: Long,
+    val bytesPerSecond: Long
+)
+
 data class AppUpdateInfo(val versionCode: Long, val versionName: String, val channelUrl: String, val apkUrl: String = AppUpdateChecker.APK_URL)
 
 /**
@@ -150,6 +157,20 @@ object AppUpdateChecker {
 
     enum class InstallResult { STARTED, NEED_PERMISSION, FAILED }
 
+    /** APK size in bytes via HEAD (follows GitHub redirect), 0 if unknown. */
+    suspend fun fetchApkSize(update: AppUpdateInfo): Long = withContext(Dispatchers.IO) {
+        runCatching {
+            val conn = (URL(update.apkUrl).openConnection() as HttpURLConnection).apply {
+                instanceFollowRedirects = true
+                requestMethod = "HEAD"
+                connectTimeout = 10_000
+                readTimeout = 10_000
+                setRequestProperty("User-Agent", "NoorQuran-Android")
+            }
+            try { conn.contentLengthLong.coerceAtLeast(0L) } finally { conn.disconnect() }
+        }.getOrDefault(0L)
+    }
+
     /**
      * Downloads the update APK from GitHub inside the app, reporting
      * progress 0f..1f (null = unknown total). Returns the downloaded file.
@@ -157,12 +178,15 @@ object AppUpdateChecker {
     suspend fun downloadApk(
         context: Context,
         update: AppUpdateInfo,
-        onProgress: (Float?) -> Unit
+        onProgress: (UpdateDownloadProgress) -> Unit
     ): File = withContext(Dispatchers.IO) {
         val dir = File(context.cacheDir, "updates").apply { mkdirs() }
         val target = File(dir, "noor-quran-${update.versionCode}.apk")
         if (target.exists() && target.length() > 1_000_000L) {
-            onProgress(1f); return@withContext target
+            withContext(Dispatchers.Main) {
+                onProgress(UpdateDownloadProgress(1f, target.length(), target.length(), 0L))
+            }
+            return@withContext target
         }
         val part = File(dir, target.name + ".part")
         part.delete()
@@ -177,6 +201,8 @@ object AppUpdateChecker {
             if (conn.responseCode !in 200..299) error("HTTP ${conn.responseCode}")
             val total = conn.contentLengthLong
             var done = 0L
+            val startMs = System.currentTimeMillis()
+            var lastEmitMs = 0L
             conn.inputStream.use { input ->
                 part.outputStream().use { out ->
                     val buf = ByteArray(64 * 1024)
@@ -185,8 +211,21 @@ object AppUpdateChecker {
                         if (n <= 0) break
                         out.write(buf, 0, n)
                         done += n
-                        withContext(Dispatchers.Main) {
-                            onProgress(if (total > 0) (done.toFloat() / total).coerceIn(0f, 1f) else null)
+                        val nowMs = System.currentTimeMillis()
+                        if (nowMs - lastEmitMs >= 150L || (total > 0 && done >= total)) {
+                            lastEmitMs = nowMs
+                            val elapsed = (nowMs - startMs).coerceAtLeast(1L)
+                            val speed = done * 1000L / elapsed
+                            withContext(Dispatchers.Main) {
+                                onProgress(
+                                    UpdateDownloadProgress(
+                                        fraction = if (total > 0) (done.toFloat() / total).coerceIn(0f, 1f) else null,
+                                        downloadedBytes = done,
+                                        totalBytes = if (total > 0) total else 0L,
+                                        bytesPerSecond = speed
+                                    )
+                                )
+                            }
                         }
                     }
                 }
@@ -196,7 +235,9 @@ object AppUpdateChecker {
             part.inputStream().use { if (it.read() != 'P'.code || it.read() != 'K'.code) error("not an apk") }
             if (target.exists()) target.delete()
             if (!part.renameTo(target)) { part.copyTo(target, overwrite = true); part.delete() }
-            withContext(Dispatchers.Main) { onProgress(1f) }
+            withContext(Dispatchers.Main) {
+                onProgress(UpdateDownloadProgress(1f, target.length(), target.length(), 0L))
+            }
             target
         } catch (e: Exception) {
             part.delete()
