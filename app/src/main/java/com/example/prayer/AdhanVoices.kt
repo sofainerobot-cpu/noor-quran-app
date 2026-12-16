@@ -54,6 +54,60 @@ object AdhanVoices {
             nameAr = "مصطفى أوزجان — تركيا",
             nameEn = "Mustafa Özcan (Turkey)",
             url = "https://cdn.aladhan.com/audio/adhans/a2.mp3"
+        ),
+        AdhanVoice(
+            id = "abdulbasit",
+            nameAr = "عبد الباسط عبد الصمد",
+            nameEn = "Abdul Basit Abdul Samad",
+            url = "https://archive.org/download/KuranDosyalarm/AbdulbasitAbdussamed.mp3"
+        ),
+        AdhanVoice(
+            id = "minshawi",
+            nameAr = "محمد صديق المنشاوي",
+            nameEn = "Mohamed Siddiq El-Minshawi",
+            url = "https://archive.org/download/KuranDosyalarm/MuhammedSiddikMinshevi-1.mp3"
+        ),
+        AdhanVoice(
+            id = "husary",
+            nameAr = "محمود خليل الحصري",
+            nameEn = "Mahmoud Khalil Al-Husary",
+            url = "https://archive.org/download/KuranDosyalarm/MahmudHalilHusari-rastMakami.mp3"
+        ),
+        AdhanVoice(
+            id = "mustafa_ismail",
+            nameAr = "مصطفى إسماعيل",
+            nameEn = "Mustafa Ismail",
+            url = "https://archive.org/download/KuranDosyalarm/1-mustafaIsmail.mp3"
+        ),
+        AdhanVoice(
+            id = "bahtimi",
+            nameAr = "كامل يوسف البهتيمي",
+            nameEn = "Kamil Yusuf al-Bahtimi",
+            url = "https://archive.org/download/KuranDosyalarm/KamilYusufBehtimi-1.mp3"
+        ),
+        AdhanVoice(
+            id = "banna",
+            nameAr = "محمود علي البنا",
+            nameEn = "Mahmoud Ali al-Banna",
+            url = "https://archive.org/download/KuranDosyalarm/MahmudAliBenna.mp3"
+        ),
+        AdhanVoice(
+            id = "fashni",
+            nameAr = "طه الفشني",
+            nameEn = "Taha al-Fashni",
+            url = "https://archive.org/download/KuranDosyalarm/TahaFeshni.mp3"
+        ),
+        AdhanVoice(
+            id = "qatami",
+            nameAr = "ناصر القطامي",
+            nameEn = "Nasir al-Qatami",
+            url = "https://archive.org/download/azan-by-nasir-al-qatami/Azan%20by%20Nasir%20Al%20Qatami.mp3"
+        ),
+        AdhanVoice(
+            id = "algeria",
+            nameAr = "أذان جزائري 🇩🇿",
+            nameEn = "Algerian Adhan",
+            url = "https://archive.org/download/KuranDosyalarm/AlgeriaAdhan.mp3"
         )
     )
 

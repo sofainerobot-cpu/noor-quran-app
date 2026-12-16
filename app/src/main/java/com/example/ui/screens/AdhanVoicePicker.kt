@@ -95,6 +95,15 @@ fun AdhanVoicePicker(
             "nafees" -> com.example.R.raw.adhan_preview_nafees
             "zahrani" -> com.example.R.raw.adhan_preview_zahrani
             "ozcan" -> com.example.R.raw.adhan_preview_ozcan
+            "abdulbasit" -> com.example.R.raw.adhan_preview_abdulbasit
+            "minshawi" -> com.example.R.raw.adhan_preview_minshawi
+            "husary" -> com.example.R.raw.adhan_preview_husary
+            "mustafa_ismail" -> com.example.R.raw.adhan_preview_mustafa_ismail
+            "bahtimi" -> com.example.R.raw.adhan_preview_bahtimi
+            "banna" -> com.example.R.raw.adhan_preview_banna
+            "fashni" -> com.example.R.raw.adhan_preview_fashni
+            "qatami" -> com.example.R.raw.adhan_preview_qatami
+            "algeria" -> com.example.R.raw.adhan_preview_algeria
             else -> 0
         }
         runCatching {
