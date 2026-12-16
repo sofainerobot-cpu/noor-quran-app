@@ -6,7 +6,7 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import android.media.RingtoneManager
+import android.media.AudioAttributes
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import com.example.MainActivity
@@ -36,26 +36,30 @@ class AdhanReceiver : BroadcastReceiver() {
             .getSharedPreferences("adhan_prefs", Context.MODE_PRIVATE)
             .getBoolean("adhan_sound_enabled", true)
 
+        // Re-arm this prayer for tomorrow (exact one-shot alarms).
+        AdhanScheduler.rescheduleTomorrow(context, intent)
+
+        if (soundEnabled) {
+            // Full selected adhan voice via foreground playback service;
+            // it posts the notification (with a stop button) itself.
+            val started = runCatching { AdhanPlaybackService.start(context, intent) }.isSuccess
+            if (started) return
+        }
+
         val builder = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.mipmap.ic_launcher)
             .setContentTitle("حان وقت صلاة $prayerNameAr • $prayerNameEn")
             .setContentText("حيّ على الصلاة — $prayerTime")
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setAutoCancel(true)
+            .setSilent(true)
             .setContentIntent(pending)
-
-        if (soundEnabled) {
-            val soundUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
-            builder.setSound(soundUri)
-        } else {
-            builder.setSilent(true)
-        }
 
         manager.notify(notifId, builder.build())
     }
 
     companion object {
-        const val CHANNEL_ID = "adhan_prayer_channel"
+        const val CHANNEL_ID = "adhan_prayer_channel_v2"
         const val EXTRA_PRAYER_AR = "prayer_ar"
         const val EXTRA_PRAYER_EN = "prayer_en"
         const val EXTRA_PRAYER_TIME = "prayer_time"
@@ -69,6 +73,12 @@ class AdhanReceiver : BroadcastReceiver() {
                     NotificationManager.IMPORTANCE_HIGH
                 ).apply {
                     description = "Notifications at the start of daily Islamic prayer times"
+                    // The adhan itself is played by AdhanPlaybackService;
+                    // the channel stays silent so no default tone overlaps it.
+                    setSound(null, AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+                        .build())
+                    enableVibration(true)
                 }
                 manager.createNotificationChannel(channel)
             }

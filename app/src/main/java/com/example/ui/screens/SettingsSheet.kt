@@ -77,7 +77,8 @@ fun SettingsSheet(
     onAutoScrollChange: (Boolean) -> Unit,
     onPageTurnSoundChange: (Boolean) -> Unit,
     onButtonClickSoundChange: (Boolean) -> Unit,
-    onAdhanSoundChange: (Boolean) -> Unit
+    onAdhanSoundChange: (Boolean) -> Unit,
+    onAdhanVoiceChange: (String) -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
@@ -652,6 +653,13 @@ fun SettingsSheet(
                         checked = settings.adhanSoundEnabled,
                         onCheckedChange = onAdhanSoundChange,
                         modifier = Modifier.testTag("adhan_sound_switch")
+                    )
+                }
+                if (settings.adhanSoundEnabled) {
+                    AdhanVoicePicker(
+                        selectedVoiceId = settings.adhanVoiceId,
+                        isArabicUi = isArabicUi,
+                        onVoiceSelected = onAdhanVoiceChange
                     )
                 }
                 }

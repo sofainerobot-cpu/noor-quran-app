@@ -111,6 +111,7 @@ fun PrayerScreen(
     onRefreshTimes: () -> Unit,
     onToggleAdhan: (Boolean) -> Unit,
     onToggleAdhanSound: (Boolean) -> Unit,
+    onAdhanVoiceChange: (String) -> Unit,
     onLogTaraweeh: (Int) -> Unit,
     scrollToTopSignal: Int = 0,
     modifier: Modifier = Modifier
@@ -436,6 +437,15 @@ fun PrayerScreen(
                                     checked = settings.adhanSoundEnabled,
                                     onCheckedChange = onToggleAdhanSound,
                                     modifier = Modifier.testTag("prayer_adhan_sound_switch")
+                                )
+                            }
+
+                            if (settings.adhanSoundEnabled) {
+                                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f))
+                                AdhanVoicePicker(
+                                    selectedVoiceId = settings.adhanVoiceId,
+                                    isArabicUi = isArabicUi,
+                                    onVoiceSelected = onAdhanVoiceChange
                                 )
                             }
                         }

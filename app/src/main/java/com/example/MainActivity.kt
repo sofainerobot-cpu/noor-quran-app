@@ -351,6 +351,7 @@ fun QuranAppRoot(
                                     onRefreshTimes = { viewModel.refreshCurrentPrayerTimes() },
                                     onToggleAdhan = { enabled -> viewModel.setAdhanNotificationsEnabled(enabled) },
                                     onToggleAdhanSound = { enabled -> viewModel.setAdhanSound(enabled) },
+                                    onAdhanVoiceChange = { voiceId -> viewModel.setAdhanVoice(voiceId) },
                                     onLogTaraweeh = { rakahs -> viewModel.logTaraweehRakahs(rakahs) }
                                 )
 
@@ -432,7 +433,8 @@ fun QuranAppRoot(
                         onAutoScrollChange = { viewModel.setAutoScrollAudio(it) },
                         onPageTurnSoundChange = { viewModel.setPageTurnSound(it) },
                         onButtonClickSoundChange = { viewModel.setButtonClickSound(it) },
-                        onAdhanSoundChange = { viewModel.setAdhanSound(it) }
+                        onAdhanSoundChange = { viewModel.setAdhanSound(it) },
+                        onAdhanVoiceChange = { viewModel.setAdhanVoice(it) }
                     )
                 }
 

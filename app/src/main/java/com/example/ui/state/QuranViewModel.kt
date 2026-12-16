@@ -1015,7 +1015,20 @@ class QuranViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setAdhanSound(enabled: Boolean) {
         viewModelScope.launch { prefs.setAdhanSound(enabled) }
-        if (enabled) AppSoundManager.playAdhanPreview(true)
+    }
+
+    fun setAdhanVoice(voiceId: String) {
+        viewModelScope.launch {
+            prefs.setAdhanVoice(voiceId)
+            // Download the chosen voice once so prayer-time playback is
+            // instant and works offline.
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                com.example.prayer.AdhanAudioStore.ensureDownloaded(
+                    getApplication(),
+                    com.example.prayer.AdhanVoices.byId(voiceId)
+                )
+            }
+        }
     }
 
     override fun onCleared() {

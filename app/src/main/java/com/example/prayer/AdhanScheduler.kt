@@ -5,6 +5,7 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import java.util.Calendar
 
 object AdhanScheduler {
@@ -15,7 +16,6 @@ object AdhanScheduler {
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         AdhanReceiver.ensureChannel(manager)
 
-        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         val slots = listOf(
             PrayerSlot(201, "الفجر", "Fajr", result.fajr),
             PrayerSlot(202, "الظهر", "Dhuhr", result.dhuhr),
@@ -24,7 +24,6 @@ object AdhanScheduler {
             PrayerSlot(205, "العشاء", "Isha", result.isha)
         )
 
-        val now = Calendar.getInstance()
         for (slot in slots) {
             val clean = slot.hhmm.substringBefore(" ").trim()
             val parts = clean.split(":")
@@ -37,30 +36,68 @@ object AdhanScheduler {
                 set(Calendar.MINUTE, min)
                 set(Calendar.SECOND, 0)
                 set(Calendar.MILLISECOND, 0)
-                if (timeInMillis <= now.timeInMillis) {
+                if (timeInMillis <= System.currentTimeMillis()) {
                     add(Calendar.DAY_OF_YEAR, 1)
                 }
             }
+            arm(context, slot.id, slot.ar, slot.en, clean, target.timeInMillis)
+        }
+    }
 
-            val intent = Intent(context, AdhanReceiver::class.java).apply {
-                putExtra(AdhanReceiver.EXTRA_PRAYER_AR, slot.ar)
-                putExtra(AdhanReceiver.EXTRA_PRAYER_EN, slot.en)
-                putExtra(AdhanReceiver.EXTRA_PRAYER_TIME, clean)
-                putExtra(AdhanReceiver.EXTRA_NOTIF_ID, slot.id)
+    /** Called by the receiver when a prayer fires: same prayer, tomorrow. */
+    fun rescheduleTomorrow(context: Context, fired: Intent) {
+        val id = fired.getIntExtra(AdhanReceiver.EXTRA_NOTIF_ID, -1)
+        val time = fired.getStringExtra(AdhanReceiver.EXTRA_PRAYER_TIME) ?: return
+        if (id < 0) return
+        val parts = time.split(":")
+        if (parts.size < 2) return
+        val hour = parts[0].toIntOrNull() ?: return
+        val min = parts[1].toIntOrNull() ?: return
+        val target = Calendar.getInstance().apply {
+            set(Calendar.HOUR_OF_DAY, hour)
+            set(Calendar.MINUTE, min)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+            add(Calendar.DAY_OF_YEAR, 1)
+        }
+        arm(
+            context,
+            id,
+            fired.getStringExtra(AdhanReceiver.EXTRA_PRAYER_AR) ?: "الصلاة",
+            fired.getStringExtra(AdhanReceiver.EXTRA_PRAYER_EN) ?: "Prayer",
+            time,
+            target.timeInMillis
+        )
+    }
+
+    private fun arm(context: Context, id: Int, ar: String, en: String, time: String, atMillis: Long) {
+        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val intent = Intent(context, AdhanReceiver::class.java).apply {
+            putExtra(AdhanReceiver.EXTRA_PRAYER_AR, ar)
+            putExtra(AdhanReceiver.EXTRA_PRAYER_EN, en)
+            putExtra(AdhanReceiver.EXTRA_PRAYER_TIME, time)
+            putExtra(AdhanReceiver.EXTRA_NOTIF_ID, id)
+        }
+        val pending = PendingIntent.getBroadcast(
+            context,
+            id,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        // Exact alarms also grant the foreground-service start exemption
+        // Android 12+ requires for playing the adhan from the background.
+        val canExact = Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
+            alarmManager.canScheduleExactAlarms()
+        runCatching {
+            if (canExact) {
+                alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, atMillis, pending)
+            } else {
+                alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, atMillis, pending)
             }
-            val pending = PendingIntent.getBroadcast(
-                context,
-                slot.id,
-                intent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-            )
-
-            alarmManager.setRepeating(
-                AlarmManager.RTC_WAKEUP,
-                target.timeInMillis,
-                AlarmManager.INTERVAL_DAY,
-                pending
-            )
+        }.onFailure {
+            runCatching {
+                alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, atMillis, pending)
+            }
         }
     }
 

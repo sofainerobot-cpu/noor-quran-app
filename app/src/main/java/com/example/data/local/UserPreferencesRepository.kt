@@ -52,6 +52,7 @@ data class UserSettings(
     val pageTurnSoundEnabled: Boolean = false,
     val buttonClickSoundEnabled: Boolean = false,
     val adhanSoundEnabled: Boolean = true,
+    val adhanVoiceId: String = "alafasy",
     // Reading streak & weekly ring
     val readingStreakDays: Int = 0,
     val readingLastDateKey: String = "",
@@ -113,6 +114,7 @@ class UserPreferencesRepository(private val context: Context) {
         val SOUND_PAGE_TURN = booleanPreferencesKey("sound_page_turn")
         val SOUND_BUTTON_CLICK = booleanPreferencesKey("sound_button_click")
         val SOUND_ADHAN = booleanPreferencesKey("sound_adhan")
+        val ADHAN_VOICE = stringPreferencesKey("adhan_voice_id")
 
         val READING_STREAK_DAYS = intPreferencesKey("reading_streak_days")
         val READING_LAST_DATE = stringPreferencesKey("reading_last_date")
@@ -215,6 +217,7 @@ class UserPreferencesRepository(private val context: Context) {
             pageTurnSoundEnabled = prefs[Keys.SOUND_PAGE_TURN] ?: false,
             buttonClickSoundEnabled = prefs[Keys.SOUND_BUTTON_CLICK] ?: false,
             adhanSoundEnabled = prefs[Keys.SOUND_ADHAN] ?: true,
+            adhanVoiceId = prefs[Keys.ADHAN_VOICE] ?: "alafasy",
             readingStreakDays = prefs[Keys.READING_STREAK_DAYS] ?: 0,
             readingLastDateKey = prefs[Keys.READING_LAST_DATE] ?: "",
             weeklyReadDaysMask = weeklyMask,
@@ -264,6 +267,15 @@ class UserPreferencesRepository(private val context: Context) {
 
     suspend fun setPageTurnSound(enabled: Boolean) = context.dataStore.edit { it[Keys.SOUND_PAGE_TURN] = enabled }
     suspend fun setButtonClickSound(enabled: Boolean) = context.dataStore.edit { it[Keys.SOUND_BUTTON_CLICK] = enabled }
+    suspend fun setAdhanVoice(voiceId: String) {
+        context.dataStore.edit { it[Keys.ADHAN_VOICE] = voiceId }
+        // Mirror for the prayer-time receiver/service (no DataStore there).
+        context.getSharedPreferences("adhan_prefs", Context.MODE_PRIVATE)
+            .edit()
+            .putString("adhan_voice_id", voiceId)
+            .apply()
+    }
+
     suspend fun setAdhanSound(enabled: Boolean) {
         context.dataStore.edit { it[Keys.SOUND_ADHAN] = enabled }
         context.getSharedPreferences("adhan_prefs", Context.MODE_PRIVATE)
