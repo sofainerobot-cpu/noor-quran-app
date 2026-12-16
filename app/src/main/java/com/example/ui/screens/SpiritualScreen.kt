@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -56,6 +57,7 @@ import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -118,6 +120,7 @@ fun SpiritualScreen(
     onSetTasbihPreset: (Int) -> Unit,
     onPlayAyahRange: (surahNumber: Int, startAyah: Int, endAyah: Int, repeatEach: Int) -> Unit,
     onOpenVerse: (surahNumber: Int, ayahNumber: Int) -> Unit,
+    scrollToTopSignal: Int = 0,
     modifier: Modifier = Modifier
 ) {
     // 0 = Adhkar, 1 = Tasbih, 2 = Ruqyah, 3 = 99 Names, 4 = Prophets
@@ -134,10 +137,7 @@ fun SpiritualScreen(
         val q = prophetSearchQuery.trim()
         if (q.isEmpty()) ProphetsData.stories
         else ProphetsData.stories.filter {
-            it.nameAr.contains(q) ||
-                it.nameEn.contains(q, ignoreCase = true) ||
-                it.titleAr.contains(q) ||
-                it.storyAr.contains(q)
+            com.example.model.SearchNormalize.matches(q, it.nameAr, it.nameEn, it.titleAr, it.storyAr)
         }
     }
 
@@ -145,11 +145,9 @@ fun SpiritualScreen(
         val q = namesSearchQuery.trim()
         if (q.isEmpty()) AsmaUlHusnaData.names
         else AsmaUlHusnaData.names.filter {
-            it.arabic.contains(q) ||
-                it.meaningAr.contains(q) ||
-                it.transliteration.contains(q, ignoreCase = true) ||
-                it.meaningEn.contains(q, ignoreCase = true) ||
-                it.number.toString() == q
+            com.example.model.SearchNormalize.matches(
+                q, it.arabic, it.meaningAr, it.transliteration, it.meaningEn
+            ) || it.number.toString() == q
         }
     }
 
@@ -165,7 +163,13 @@ fun SpiritualScreen(
         modifier = modifier.fillMaxSize(),
         contentAlignment = Alignment.TopCenter
     ) {
+    val mainListState = rememberLazyListState()
+    LaunchedEffect(scrollToTopSignal) {
+        if (scrollToTopSignal > 0) mainListState.animateScrollToItem(0)
+    }
+
         LazyColumn(
+            state = mainListState,
             modifier = Modifier
                 .fillMaxSize()
                 .widthIn(max = 720.dp),

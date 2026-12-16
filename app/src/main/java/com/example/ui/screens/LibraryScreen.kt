@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -58,6 +59,7 @@ import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -124,6 +126,7 @@ fun LibraryScreen(
     onDownloadSurahAudio: (reciterId: String, surahNumber: Int) -> Unit,
     onDeleteSurahAudio: (reciterId: String, surahNumber: Int) -> Unit,
     onReciterSelected: (String) -> Unit,
+    scrollToTopSignal: Int = 0,
     modifier: Modifier = Modifier
 ) {
     val launchVoiceSearch = rememberVoiceSearchLauncher(
@@ -148,7 +151,13 @@ fun LibraryScreen(
         modifier = modifier.fillMaxSize(),
         contentAlignment = Alignment.TopCenter
     ) {
+    val mainListState = rememberLazyListState()
+    LaunchedEffect(scrollToTopSignal) {
+        if (scrollToTopSignal > 0) mainListState.animateScrollToItem(0)
+    }
+
         LazyColumn(
+            state = mainListState,
             modifier = Modifier
                 .fillMaxSize()
                 .widthIn(max = 720.dp),

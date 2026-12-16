@@ -32,10 +32,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.platform.LocalContext
@@ -80,6 +81,7 @@ fun QuranAppRoot(
 ) {
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val selectedTab by viewModel.selectedTab.collectAsStateWithLifecycle()
+    var scrollToTopSignal by remember { mutableIntStateOf(0) }
     val homeSearch by viewModel.homeSearchQuery.collectAsStateWithLifecycle()
     val readerState by viewModel.readerState.collectAsStateWithLifecycle()
     val exploreState by viewModel.exploreState.collectAsStateWithLifecycle()
@@ -262,7 +264,11 @@ fun QuranAppRoot(
                                 FloatingQuranNavBar(
                                     items = navTabs,
                                     selectedTab = selectedTab,
-                                    onSelect = { viewModel.selectTab(it) }
+                                    onSelect = { tab ->
+                                        // Re-tapping the current tab scrolls its list back to top
+                                        if (tab == selectedTab) scrollToTopSignal++
+                                        else viewModel.selectTab(tab)
+                                    }
                                 )
                             }
                         }
@@ -275,6 +281,7 @@ fun QuranAppRoot(
                         ) {
                             when (selectedTab) {
                                 MainTab.HOME -> HomeScreen(
+                                    scrollToTopSignal = scrollToTopSignal,
                                     settings = settings,
                                     strings = strings,
                                     isArabicUi = isArabicUi,
@@ -308,6 +315,7 @@ fun QuranAppRoot(
                                 )
 
                                 MainTab.STUDY -> StudyHubScreen(
+                                    scrollToTopSignal = scrollToTopSignal,
                                     settings = settings,
                                     strings = strings,
                                     isArabicUi = isArabicUi,
@@ -331,6 +339,7 @@ fun QuranAppRoot(
                                 )
 
                                 MainTab.PRAYER -> PrayerScreen(
+                                    scrollToTopSignal = scrollToTopSignal,
                                     settings = settings,
                                     prayerState = prayerState,
                                     countdownTextFlow = viewModel.prayerCountdownText,
@@ -346,6 +355,7 @@ fun QuranAppRoot(
                                 )
 
                                 MainTab.SPIRITUAL -> SpiritualScreen(
+                                    scrollToTopSignal = scrollToTopSignal,
                                     settings = settings,
                                     adhkarCounts = adhkarCounts,
                                     strings = strings,
@@ -363,6 +373,7 @@ fun QuranAppRoot(
                                 )
 
                                 MainTab.LIBRARY -> LibraryScreen(
+                                    scrollToTopSignal = scrollToTopSignal,
                                     settings = settings,
                                     exploreState = exploreState,
                                     bookmarks = bookmarks,

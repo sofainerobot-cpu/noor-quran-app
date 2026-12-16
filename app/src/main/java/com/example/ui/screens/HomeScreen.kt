@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -50,6 +51,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -129,6 +131,7 @@ fun HomeScreen(
     onListenSurah: (Int) -> Unit,
     onLogTaraweeh: (Int) -> Unit,
     onTriggerRandomAyah: () -> Unit,
+    scrollToTopSignal: Int = 0,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -148,10 +151,9 @@ fun HomeScreen(
             QuranCatalog.surahs
         } else {
             QuranCatalog.surahs.filter { s ->
-                s.nameEnglish.contains(q, ignoreCase = true) ||
-                    s.meaningEnglish.contains(q, ignoreCase = true) ||
-                    s.nameArabic.contains(q) ||
-                    s.number.toString() == q
+                com.example.model.SearchNormalize.matches(
+                    q, s.nameArabic, s.nameEnglish, s.meaningEnglish
+                ) || s.number.toString() == q
             }
         }
     }
@@ -163,7 +165,13 @@ fun HomeScreen(
         modifier = modifier.fillMaxSize(),
         contentAlignment = Alignment.TopCenter
     ) {
+    val mainListState = rememberLazyListState()
+    LaunchedEffect(scrollToTopSignal) {
+        if (scrollToTopSignal > 0) mainListState.animateScrollToItem(0)
+    }
+
         LazyColumn(
+            state = mainListState,
             modifier = Modifier
                 .fillMaxSize()
                 .widthIn(max = 720.dp),

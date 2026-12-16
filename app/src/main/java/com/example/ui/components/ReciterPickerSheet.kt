@@ -77,11 +77,9 @@ fun ReciterPickerSheet(
             }
             if (!modeMatch) return@filter false
             if (q.isEmpty()) return@filter true
-            r.nameAr.contains(q) ||
-                r.nameEn.contains(q, ignoreCase = true) ||
-                r.rewayaAr.contains(q) ||
-                r.rewayaEn.contains(q, ignoreCase = true) ||
-                r.style.contains(q, ignoreCase = true)
+            com.example.model.SearchNormalize.matches(
+                q, r.nameAr, r.nameEn, r.rewayaAr, r.rewayaEn, r.style
+            )
         }
     }
 
