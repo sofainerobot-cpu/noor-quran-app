@@ -145,15 +145,19 @@ fun HomeScreen(
 
     val jumpTarget = remember(searchQuery) { QuranCatalog.parseJumpToAyah(searchQuery) }
 
+    val surahIndex = remember {
+        QuranCatalog.surahs.map {
+            com.example.model.SearchNormalize.indexText(it.nameArabic, it.nameEnglish, it.meaningEnglish)
+        }
+    }
     val filteredSurahs = remember(searchQuery) {
         val q = searchQuery.trim()
         if (q.isEmpty()) {
             QuranCatalog.surahs
         } else {
-            QuranCatalog.surahs.filter { s ->
-                com.example.model.SearchNormalize.matches(
-                    q, s.nameArabic, s.nameEnglish, s.meaningEnglish
-                ) || s.number.toString() == q
+            QuranCatalog.surahs.filterIndexed { i, s ->
+                com.example.model.SearchNormalize.matchesNormalized(q, surahIndex[i]) ||
+                    s.number.toString() == q
             }
         }
     }

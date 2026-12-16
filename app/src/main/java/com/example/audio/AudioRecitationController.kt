@@ -566,7 +566,8 @@ class AudioRecitationController(
                         }
                     }
                 }
-                delay(400)
+                // Poll fast only while playing; idle ticker costs nothing.
+                delay(if (st.isPlaying) 400 else 1500)
             }
         }
     }

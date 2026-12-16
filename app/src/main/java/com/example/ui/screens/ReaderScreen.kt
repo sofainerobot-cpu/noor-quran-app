@@ -966,21 +966,16 @@ private fun MushafPageCard(
     val highlightBg = MaterialTheme.colorScheme.primaryContainer
     val defaultTextColor = MaterialTheme.colorScheme.onSurface
 
-    val annotatedText = remember(
-        pageAyahs,
-        tajweedColored,
-        activeAyahNumber,
-        defaultTextColor
-    ) {
-        buildAnnotatedString {
+    // Base page text (with tajweed colours) is built ONCE per page. The audio
+    // highlight is then a cheap span overlay, instead of re-parsing tajweed
+    // for the whole page on every ayah change during playback.
+    val basePage = remember(pageAyahs, tajweedColored, defaultTextColor, goldColor) {
+        val ranges = HashMap<Int, IntRange>()
+        val text = buildAnnotatedString {
             pageAyahs.forEach { ayah ->
-                val isPlayingThis = activeAyahNumber == ayah.numberInSurah
                 pushStringAnnotation(tag = "AYAH", annotation = ayah.numberInSurah.toString())
-                if (isPlayingThis) {
-                    withStyle(SpanStyle(background = highlightBg, color = primaryColor)) {
-                        append(ayah.textArabic)
-                    }
-                } else if (tajweedColored) {
+                val start = length
+                if (tajweedColored) {
                     append(
                         TajweedParser.buildTajweedAnnotatedString(
                             text = ayah.textArabic,
@@ -991,11 +986,25 @@ private fun MushafPageCard(
                 } else {
                     append(ayah.textArabic)
                 }
+                ranges[ayah.numberInSurah] = start until length
                 withStyle(SpanStyle(color = goldColor, fontWeight = FontWeight.Bold)) {
                     append(" ﴿${QuranCatalog.toArabicDigits(ayah.numberInSurah)}﴾ ")
                 }
                 pop()
             }
+        }
+        text to ranges
+    }
+    val annotatedText = remember(basePage, activeAyahNumber, highlightBg, primaryColor) {
+        val (base, ranges) = basePage
+        val range = ranges[activeAyahNumber]
+        if (range == null) base
+        else buildAnnotatedString {
+            append(base)
+            addStyle(
+                SpanStyle(background = highlightBg, color = primaryColor),
+                range.first, range.last + 1
+            )
         }
     }
 

@@ -66,20 +66,23 @@ fun ReciterPickerSheet(
     // 0 = All, 1 = Ayah-by-Ayah, 2 = Full Surah, 3 = Warsh/Qalun/Other Rewayat
     var filterTab by remember { mutableIntStateOf(0) }
 
+    val reciterIndex = remember(allReciters) {
+        allReciters.map {
+            com.example.model.SearchNormalize.indexText(it.nameAr, it.nameEn, it.rewayaAr, it.rewayaEn, it.style)
+        }
+    }
     val filtered = remember(allReciters, query, filterTab) {
         val q = query.trim()
-        allReciters.filter { r ->
+        allReciters.filterIndexed { idx, r ->
             val modeMatch = when (filterTab) {
                 1 -> r.audioMode == ReciterAudioMode.AYAH_BY_AYAH
                 2 -> r.audioMode == ReciterAudioMode.FULL_SURAH
                 3 -> !r.rewayaEn.contains("Hafs", ignoreCase = true)
                 else -> true
             }
-            if (!modeMatch) return@filter false
-            if (q.isEmpty()) return@filter true
-            com.example.model.SearchNormalize.matches(
-                q, r.nameAr, r.nameEn, r.rewayaAr, r.rewayaEn, r.style
-            )
+            if (!modeMatch) return@filterIndexed false
+            if (q.isEmpty()) return@filterIndexed true
+            com.example.model.SearchNormalize.matchesNormalized(q, reciterIndex[idx])
         }
     }
 

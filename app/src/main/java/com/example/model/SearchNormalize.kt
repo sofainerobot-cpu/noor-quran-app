@@ -30,13 +30,18 @@ object SearchNormalize {
 
     /** Partial match of [query] against any of [fields], with and without
      *  the definite article («قدوس» and «القدوس» both match). */
-    fun matches(query: String, vararg fields: String): Boolean {
+    fun matches(query: String, vararg fields: String): Boolean =
+        matchesNormalized(query, fields.joinToString(" ") { normalize(it) })
+
+    /** Pre-normalised search text for a list item, built once and reused on
+     *  every keystroke instead of re-normalising long texts each time. */
+    fun indexText(vararg fields: String): String = fields.joinToString(" ") { normalize(it) }
+
+    fun matchesNormalized(query: String, normalizedIndexText: String): Boolean {
         val q = normalize(query)
         if (q.isEmpty()) return true
-        val variants = if (q.startsWith("ال") && q.length > 3) listOf(q, q.substring(2)) else listOf(q)
-        return fields.any { field ->
-            val text = normalize(field)
-            variants.any { text.contains(it) }
-        }
+        if (normalizedIndexText.contains(q)) return true
+        return q.startsWith("ال") && q.length > 3 &&
+            normalizedIndexText.contains(q.substring(2))
     }
 }

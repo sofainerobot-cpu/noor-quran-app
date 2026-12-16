@@ -79,7 +79,7 @@ fun NoorQuranSplashOverlay(
 
     val particles = remember {
         val rng = Random(786)
-        List(28) {
+        List(16) {
             SplashParticle(
                 xOffsetRatio = -0.34f + rng.nextFloat() * 0.68f,
                 speed = 0.55f + rng.nextFloat() * 0.75f,
@@ -94,13 +94,13 @@ fun NoorQuranSplashOverlay(
         val animJob = launch {
             progress.animateTo(
                 targetValue = 1f,
-                animationSpec = tween(durationMillis = 1050, easing = FastOutSlowInEasing)
+                animationSpec = tween(durationMillis = 600, easing = FastOutSlowInEasing)
             )
         }
-        delay(1080L)
+        delay(650L)
         overlayAlpha.animateTo(
             targetValue = 0f,
-            animationSpec = tween(durationMillis = 320, easing = FastOutSlowInEasing)
+            animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing)
         )
         animJob.cancel()
         onDismiss()

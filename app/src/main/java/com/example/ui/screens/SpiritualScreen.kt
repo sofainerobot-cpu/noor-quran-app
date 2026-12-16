@@ -133,21 +133,32 @@ fun SpiritualScreen(
         AdhkarData.items.filter { it.category == selectedAdhkarCategory }
     }
 
+    // Normalised search indexes built once (prophet stories are long; never
+    // re-normalise them on every keystroke).
+    val prophetIndex = remember {
+        ProphetsData.stories.map {
+            com.example.model.SearchNormalize.indexText(it.nameAr, it.nameEn, it.titleAr, it.storyAr)
+        }
+    }
+    val namesIndex = remember {
+        AsmaUlHusnaData.names.map {
+            com.example.model.SearchNormalize.indexText(it.arabic, it.meaningAr, it.transliteration, it.meaningEn)
+        }
+    }
     val filteredProphets = remember(prophetSearchQuery) {
         val q = prophetSearchQuery.trim()
         if (q.isEmpty()) ProphetsData.stories
-        else ProphetsData.stories.filter {
-            com.example.model.SearchNormalize.matches(q, it.nameAr, it.nameEn, it.titleAr, it.storyAr)
+        else ProphetsData.stories.filterIndexed { i, _ ->
+            com.example.model.SearchNormalize.matchesNormalized(q, prophetIndex[i])
         }
     }
 
     val filteredNames = remember(namesSearchQuery) {
         val q = namesSearchQuery.trim()
         if (q.isEmpty()) AsmaUlHusnaData.names
-        else AsmaUlHusnaData.names.filter {
-            com.example.model.SearchNormalize.matches(
-                q, it.arabic, it.meaningAr, it.transliteration, it.meaningEn
-            ) || it.number.toString() == q
+        else AsmaUlHusnaData.names.filterIndexed { i, it ->
+            com.example.model.SearchNormalize.matchesNormalized(q, namesIndex[i]) ||
+                it.number.toString() == q
         }
     }
 
