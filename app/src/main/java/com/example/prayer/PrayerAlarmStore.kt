@@ -54,6 +54,8 @@ object PrayerAlarmStore {
         val stored = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .getString(if (arabic) "hijri_ar" else "hijri_en", "").orEmpty()
         if (stored.isNotBlank()) return stored
+            .replace("الاربعاء", "الأربعاء")
+            .replace("الاثنين", "الإثنين")
         val cal = Calendar.getInstance()
         val h = HijriCalendarHelper.gregorianToHijri(
             cal.get(Calendar.YEAR), cal.get(Calendar.MONTH) + 1, cal.get(Calendar.DAY_OF_MONTH)

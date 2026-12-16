@@ -86,8 +86,8 @@ object PrayerCountdownNotification {
             val last = PrayerAlarmStore.lastSlot(context)
             val elapsedLabel = when {
                 last == null -> ""
-                isArabicUi -> "منذ ${last.first.ar} ${last.first.hhmm}"
-                else -> "Since ${last.first.en} ${last.first.hhmm}"
+                isArabicUi -> "الوقت المنقضي منذ ${last.first.ar} ${last.first.hhmm}"
+                else -> "Elapsed since ${last.first.en} ${last.first.hhmm}"
             }
             val remainingMs = (targetEpochMs - System.currentTimeMillis()).coerceAtLeast(0L)
             val label = if (isArabicUi) "الوقت المتبقي" else "Time remaining"
@@ -107,9 +107,11 @@ object PrayerCountdownNotification {
                     )
                     setChronometerCountDown(R.id.prayer_countdown_elapsed, false)
                 }
-                if (big) {
-                    setTextViewText(R.id.prayer_countdown_elapsed_label, elapsedLabel)
-                }
+                setTextViewText(
+                    R.id.prayer_countdown_elapsed_label,
+                    if (big) elapsedLabel
+                    else if (isArabicUi) "المنقضي" else "Elapsed"
+                )
                 setChronometer(
                     R.id.prayer_countdown_time,
                     SystemClock.elapsedRealtime() + remainingMs,
