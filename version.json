@@ -1,15 +1,11 @@
 {
-  "versionCode": 12,
-  "versionName": "1.11",
+  "versionCode": 13,
+  "versionName": "1.12",
   "apk": "https://github.com/sofainerobot-cpu/noor-quran-app/releases/download/apk-latest/noor-quran.apk",
   "notes": [
-    "إضافة التاريخ الهجري والمدينة ووقت الصلاة والوقت المنقضي منذ الصلاة السابقة إلى إشعار الصلاة الدائم",
-    "ضمان ظهور إشعار الصلاة دائمًا وإعادة جدولته تلقائيًا",
-    "التحقق من منبهات الأذان وإعادة تفعيلها عند فتح التطبيق"
+    "إصلاح قصّ سطر الوقت المتبقي والمنقضي في إشعار الصلاة ليظهر كاملًا"
   ],
   "notesEn": [
-    "Added Hijri date, city, prayer time and elapsed time to the persistent prayer notification",
-    "Ensured the prayer notification always shows and reschedules itself",
-    "Verified adhan alarms and re-armed them on app entry"
+    "Fixed clipped remaining/elapsed timer row in the prayer notification"
   ]
 }
