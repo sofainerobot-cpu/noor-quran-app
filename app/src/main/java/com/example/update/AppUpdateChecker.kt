@@ -255,6 +255,7 @@ object AppUpdateChecker {
 
     /** Opens system settings so the user allows installing from this app. */
     fun requestInstallPermission(context: Context) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         runCatching {
             context.startActivity(
                 Intent(
