@@ -18,7 +18,7 @@ data class DivisionOption(
 /**
  * Offline world location dataset (GeoNames, CC-BY), split per country under
  * assets/locations/<CC>.tsv.gz so only the opened country is parsed — light on
- * weak phones. 238,640 places / 245 countries; Algeria = 69 wilayas (2026
+ * weak phones. 237,324 places / 245 countries; Algeria = 69 wilayas (2026
  * division) with its communes. Israel is excluded, Palestine is included.
  */
 object LocationDataset {
@@ -296,6 +296,13 @@ object LocationDataset {
                     }
                 }
             } catch (_: Exception) { }
+
+            // Safety net: never show the same place twice in one division
+            // (dataset once had city + municipality rows for one commune).
+            val deduped = places.distinctBy {
+                it.divisionCode + "|" + normalize(it.cityAr)
+            }
+            places.clear(); places.addAll(deduped)
 
             val byDiv = places.groupBy { it.divisionCode }
             val divisions = divNames.entries
