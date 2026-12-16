@@ -153,7 +153,16 @@ fun LibraryScreen(
     ) {
     val mainListState = rememberLazyListState()
     LaunchedEffect(scrollToTopSignal) {
-        if (scrollToTopSignal > 0) mainListState.animateScrollToItem(0)
+        if (scrollToTopSignal > 0) {
+            // Far down (e.g. end of the 114-surah list): animated scrolling composes
+            // every row on the way up and stutters on weak phones -> jump instantly.
+            // Near the top a short animation still feels smooth.
+            if (mainListState.firstVisibleItemIndex <= 6) {
+                mainListState.animateScrollToItem(0)
+            } else {
+                mainListState.scrollToItem(0)
+            }
+        }
     }
 
         LazyColumn(
@@ -656,7 +665,7 @@ fun LibraryScreen(
                             }
                         }
 
-                        items(QuranCatalog.surahs, key = { "audio_${it.number}" }) { surah ->
+                        items(QuranCatalog.surahs, key = { "audio_${it.number}" }, contentType = { "surah_audio_row" }) { surah ->
                             val downloadedInfo = downloadedAudioMap[surah.number]
                             val audioKey = "${selectedReciter.identifier}:${surah.number}"
                             val isDownloadingThis = libraryState.downloadingAudioKey == audioKey
@@ -785,7 +794,7 @@ fun LibraryScreen(
                             }
                         }
 
-                        items(QuranCatalog.surahs, key = { "text_${it.number}" }) { surah ->
+                        items(QuranCatalog.surahs, key = { "text_${it.number}" }, contentType = { "surah_text_row" }) { surah ->
                             val isDownloaded = surah.number in downloadedSurahs
                             val isDownloadingThis = libraryState.downloadingTextSurah == surah.number
 

@@ -176,7 +176,16 @@ fun SpiritualScreen(
     ) {
     val mainListState = rememberLazyListState()
     LaunchedEffect(scrollToTopSignal) {
-        if (scrollToTopSignal > 0) mainListState.animateScrollToItem(0)
+        if (scrollToTopSignal > 0) {
+            // Far down (e.g. end of the 114-surah list): animated scrolling composes
+            // every row on the way up and stutters on weak phones -> jump instantly.
+            // Near the top a short animation still feels smooth.
+            if (mainListState.firstVisibleItemIndex <= 6) {
+                mainListState.animateScrollToItem(0)
+            } else {
+                mainListState.scrollToItem(0)
+            }
+        }
     }
 
         LazyColumn(
@@ -289,7 +298,7 @@ fun SpiritualScreen(
                         }
                     }
 
-                    items(filteredAdhkar, key = { it.id }) { dhikr ->
+                    items(filteredAdhkar, key = { it.id }, contentType = { "adhkar_row" }) { dhikr ->
                         val currentCount = adhkarCounts[dhikr.id] ?: 0
                         DhikrCounterCard(
                             dhikr = dhikr,
@@ -376,7 +385,7 @@ fun SpiritualScreen(
                         )
                     }
 
-                    items(filteredNames, key = { it.number }) { item ->
+                    items(filteredNames, key = { it.number }, contentType = { "name_row" }) { item ->
                         AllahNameCard(
                             item = item,
                             isArabicUi = isArabicUi
@@ -410,7 +419,7 @@ fun SpiritualScreen(
                         )
                     }
 
-                    items(filteredProphets, key = { it.id }) { prophet ->
+                    items(filteredProphets, key = { it.id }, contentType = { "prophet_row" }) { prophet ->
                         ProphetStoryCard(
                             story = prophet,
                             isArabicUi = isArabicUi,

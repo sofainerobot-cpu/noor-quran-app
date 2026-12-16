@@ -181,7 +181,14 @@ fun ReaderScreen(
                 it.numberInSurah == readerState.targetAyahNumber
             }
             if (targetIdx >= 0) {
-                listState.animateScrollToItem((targetIdx + 1).coerceAtLeast(0))
+                val targetItem = (targetIdx + 1).coerceAtLeast(0)
+                // Long animated jumps compose every ayah in between and lag; jump
+                // instantly when far, animate only for nearby targets.
+                if (kotlin.math.abs(targetItem - listState.firstVisibleItemIndex) <= 6) {
+                    listState.animateScrollToItem(targetItem)
+                } else {
+                    listState.scrollToItem(targetItem)
+                }
             }
         }
     }
