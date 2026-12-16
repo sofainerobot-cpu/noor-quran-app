@@ -720,7 +720,7 @@ fun SettingsSheet(
                                 } else {
                                     checking = false
                                     updateStatus = if (isArabicUi)
-                                        "راك في آخر نسخة ✅" else "You are on the latest version ✅"
+                                        "أنت على أحدث إصدار ✅" else "You are on the latest version ✅"
                                 }
                             }
                         },

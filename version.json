@@ -1,13 +1,13 @@
 {
-  "versionCode": 10,
-  "versionName": "1.9",
+  "versionCode": 11,
+  "versionName": "1.10",
   "apk": "https://github.com/sofainerobot-cpu/noor-quran-app/releases/download/apk-latest/noor-quran.apk",
   "notes": [
-    "أصبحت لغة التطبيق العربية بالفصحى في جميع الشاشات والإشعارات",
-    "بقيت اللغة الإنجليزية كما هي دون تغيير"
+    "إصلاح عبارة حالة التحديث لتصبح بالعربية الفصحى",
+    "مراجعة جميع النصوص العربية في التطبيق وتحويل ما تبقى منها إلى الفصحى"
   ],
   "notesEn": [
-    "Arabic language is now formal Arabic (Fusha) throughout the app",
-    "English language remains unchanged"
+    "Fixed the update status message to formal Arabic",
+    "Reviewed all Arabic texts in the app and converted any remaining dialect to Fusha"
   ]
 }
