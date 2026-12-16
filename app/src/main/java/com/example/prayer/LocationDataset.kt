@@ -77,10 +77,30 @@ object LocationDataset {
         return scored.sortedBy { it.first }.take(limit).map { it.second }
     }
 
-    /** Query plus the same query without the definite article, so «بومرداس»,
-     *  «الجزائر» and «جزائر» all find their wilaya. */
+    // Division-level words people naturally type before the name
+    // («ولاية بومرداس», «بلدية بغلية», "wilaya of Boumerdes"...). They are
+    // not part of any name in the dataset, so they must be stripped or the
+    // whole query fails to match.
+    private val QUERY_STOPWORDS = setOf(
+        "ولايه", "محافظه", "بلديه", "مدينه", "منطقه", "جهه", "اقليم", "اماره",
+        "مقاطعه", "كانتون", "قسم", "جزيره", "معتمديه", "دائره", "مركز", "قضاء",
+        "لواء", "مديريه", "محليه", "اقليم", "بلده", "قريه",
+        "wilaya", "governorate", "province", "state", "region", "city",
+        "municipality", "commune", "district", "county", "prefecture",
+        "department", "of", "the"
+    )
+
+    /** Strip division words from a normalised query: «ولايه بومرداس» -> «بومرداس». */
+    fun cleanQuery(normalizedQuery: String): String {
+        val tokens = normalizedQuery.trim().split(' ').filter { it.isNotBlank() }
+        val kept = tokens.filter { it !in QUERY_STOPWORDS }
+        return if (kept.isEmpty()) normalizedQuery.trim() else kept.joinToString(" ")
+    }
+
+    /** Cleaned query plus the same query without the definite article, so
+     *  «ولاية بومرداس», «بومرداس», «الجزائر» and «جزائر» all find their wilaya. */
     fun queryVariants(normalizedQuery: String): List<String> {
-        val q = normalizedQuery.trim()
+        val q = cleanQuery(normalizedQuery)
         val out = ArrayList<String>(2)
         out.add(q)
         if (q.startsWith("ال") && q.length > 3) out.add(q.substring(2))
@@ -102,18 +122,31 @@ object LocationDataset {
         return best
     }
 
-    /** Ranked place search inside one country, using the precomputed index. */
-    fun searchPlaces(data: CountryData, normalizedQuery: String, divisionCode: String?, limit: Int = 80): List<CityOption> {
+    /** Ranked place search inside one country, using the precomputed index.
+     *  When the query names a division («ولاية بومرداس»), every municipality
+     *  of that division is shown right after the exact-name place, so typing
+     *  a wilaya name lists its communes. */
+    fun searchPlaces(
+        data: CountryData, normalizedQuery: String, divisionCode: String?,
+        matchedDivisionCodes: Set<String> = emptySet(), limit: Int = 80
+    ): List<CityOption> {
         val variants = queryVariants(normalizedQuery)
         val scored = ArrayList<Pair<Int, CityOption>>()
         for (i in data.places.indices) {
             val place = data.places[i]
             if (divisionCode != null && place.divisionCode != divisionCode) continue
             val text = data.placeSearchText.getOrNull(i) ?: continue
-            val score = scoreMatch(text, variants)
+            var score = scoreMatch(text, variants)
+            if (place.divisionCode in matchedDivisionCodes) {
+                // Municipality of the named wilaya: always included, ranked
+                // just after an exact city-name match.
+                score = if (score == 0) 0 else 1
+            }
             if (score >= 0) scored.add(score to place)
         }
-        return scored.sortedBy { it.first }.take(limit).map { it.second }
+        val effectiveLimit = if (matchedDivisionCodes.isEmpty()) limit else maxOf(limit, 400)
+        return scored.sortedWith(compareBy({ it.first }, { it.second.cityAr }))
+            .take(effectiveLimit).map { it.second }
     }
 
     /** Divisions of the opened country matching the query (shown first). */

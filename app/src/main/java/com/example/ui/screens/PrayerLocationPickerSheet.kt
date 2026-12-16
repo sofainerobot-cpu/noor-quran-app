@@ -124,7 +124,10 @@ fun PrayerLocationPickerSheet(
             val data = countryData ?: return@LaunchedEffect
             val (divs, places) = withContext(Dispatchers.Default) {
                 val d = if (selectedDivision == null) LocationDataset.searchCountryDivisions(data, q) else emptyList()
-                val pl = LocationDataset.searchPlaces(data, q, selectedDivision?.code)
+                val pl = LocationDataset.searchPlaces(
+                    data, q, selectedDivision?.code,
+                    matchedDivisionCodes = d.map { it.code }.toSet()
+                )
                 d to pl
             }
             divisionResults = divs; searchResults = places; globalDivisionHits = emptyList()
@@ -134,7 +137,7 @@ fun PrayerLocationPickerSheet(
     val filteredCountries = remember(query, selectedCountry) {
         if (selectedCountry != null) emptyList()
         else {
-            val q = LocationDataset.normalize(query)
+            val q = LocationDataset.cleanQuery(LocationDataset.normalize(query))
             if (q.isEmpty()) PrayerLocationsCatalog.countries
             else PrayerLocationsCatalog.countries.filter {
                 LocationDataset.normalize(it.nameAr).contains(q) ||
