@@ -102,10 +102,18 @@ import kotlin.math.sqrt
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Re-arm adhan alarms + persistent prayer notification on every
+        // entry, so they are always showing/scheduled.
+        runCatching { com.example.prayer.PrayerAlarmStore.restoreAll(this) }
         enableEdgeToEdge()
         setContent {
             QuranAppRoot()
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        runCatching { com.example.prayer.PrayerAlarmStore.restoreAll(this) }
     }
 }
 

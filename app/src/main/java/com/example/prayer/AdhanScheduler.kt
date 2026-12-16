@@ -135,7 +135,10 @@ object AdhanScheduler {
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        val at = targetEpochMs + 1_500L
+        // Wake at prayer rollover, and at least every 10 minutes as a
+        // watchdog: if the user/OEM dismissed the ongoing notification,
+        // the refresh re-posts it so it is always showing.
+        val at = minOf(targetEpochMs + 1_500L, System.currentTimeMillis() + 10 * 60 * 1000L)
         val canExact = Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
             alarmManager.canScheduleExactAlarms()
         runCatching {

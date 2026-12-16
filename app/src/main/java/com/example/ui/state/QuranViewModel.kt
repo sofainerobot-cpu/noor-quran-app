@@ -997,7 +997,8 @@ class QuranViewModel(application: Application) : AndroidViewModel(application) {
                     chosen.ar,
                     chosen.en,
                     System.currentTimeMillis() + diffSec * 1000L,
-                    settings.value.appLanguage == AppLanguage.ARABIC
+                    settings.value.appLanguage == AppLanguage.ARABIC,
+                    chosen.hhmm
                 )
             }
         }

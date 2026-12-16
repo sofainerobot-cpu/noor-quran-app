@@ -27,7 +27,7 @@ object PrayerCountdownNotification {
     const val NOTIFICATION_ID = 9043
     private const val NEAR_PRAYER_MS = 30 * 60 * 1000L
 
-    fun show(context: Context, prayerNameAr: String, prayerNameEn: String, targetEpochMs: Long, isArabicUi: Boolean) {
+    fun show(context: Context, prayerNameAr: String, prayerNameEn: String, targetEpochMs: Long, isArabicUi: Boolean, prayerTime: String = "") {
         // Never post a target in the past: the chronometer would count
         // into negative time. Recompute the real next prayer instead.
         if (targetEpochMs <= System.currentTimeMillis()) {
@@ -64,18 +64,44 @@ object PrayerCountdownNotification {
                 },
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
+            val timeSuffix = if (prayerTime.isNotBlank()) " • $prayerTime" else ""
             val title = if (isArabicUi) {
-                "الصلاة القادمة: $prayerNameAr"
+                "الصلاة القادمة: $prayerNameAr$timeSuffix"
             } else {
-                "Next prayer: $prayerNameEn"
+                "Next prayer: $prayerNameEn$timeSuffix"
+            }
+            // Salatuk-style meta line: Hijri date | city.
+            val city = PrayerAlarmStore.cityLabel(context)
+                .substringBefore(" /").trim()
+            val hijri = PrayerAlarmStore.hijriLabel(context, isArabicUi)
+            val meta = listOf(hijri, city).filter { it.isNotBlank() }.joinToString("  |  ")
+            val last = PrayerAlarmStore.lastSlot(context)
+            val elapsedLabel = when {
+                last == null -> ""
+                isArabicUi -> "منذ ${last.first.ar} ${last.first.hhmm}"
+                else -> "Since ${last.first.en} ${last.first.hhmm}"
             }
             val remainingMs = (targetEpochMs - System.currentTimeMillis()).coerceAtLeast(0L)
             val label = if (isArabicUi) "الوقت المتبقي" else "Time remaining"
             // Custom layout: label first, live remaining time below it.
             // The system chronometer in the header sat above the label.
-            fun makeViews(layout: Int) = RemoteViews(context.packageName, layout).apply {
+            fun makeViews(layout: Int, big: Boolean = false) = RemoteViews(context.packageName, layout).apply {
                 setTextViewText(R.id.prayer_countdown_title, title)
+                setTextViewText(R.id.prayer_countdown_meta, meta)
                 setTextViewText(R.id.prayer_countdown_label, label)
+                if (last != null) {
+                    val elapsedMs = (System.currentTimeMillis() - last.second).coerceAtLeast(0L)
+                    setChronometer(
+                        R.id.prayer_countdown_elapsed,
+                        SystemClock.elapsedRealtime() - elapsedMs,
+                        "+%s",
+                        true
+                    )
+                    setChronometerCountDown(R.id.prayer_countdown_elapsed, false)
+                }
+                if (big) {
+                    setTextViewText(R.id.prayer_countdown_elapsed_label, elapsedLabel)
+                }
                 setChronometer(
                     R.id.prayer_countdown_time,
                     SystemClock.elapsedRealtime() + remainingMs,
@@ -97,11 +123,11 @@ object PrayerCountdownNotification {
             // Collapsed view height is capped by Android: use the compact
             // layout there so «الوقت المتبقي» + countdown are never cut off.
             val views = makeViews(R.layout.notification_prayer_countdown_collapsed)
-            val bigViews = makeViews(R.layout.notification_prayer_countdown)
+            val bigViews = makeViews(R.layout.notification_prayer_countdown, big = true)
             val notif = NotificationCompat.Builder(context, CHANNEL_ID)
                 .setSmallIcon(R.mipmap.ic_launcher)
                 .setContentTitle(title)
-                .setContentText(label)
+                .setContentText(if (meta.isNotBlank()) meta else label)
                 .setCustomContentView(views)
                 .setCustomBigContentView(bigViews)
                 .setStyle(NotificationCompat.DecoratedCustomViewStyle())

@@ -24,6 +24,9 @@ object PrayerAlarmStore {
             .putString("time_asr", result.asr)
             .putString("time_maghrib", result.maghrib)
             .putString("time_isha", result.isha)
+            .putString("city_label", result.cityLabel)
+            .putString("hijri_ar", result.hijriDateAr)
+            .putString("hijri_en", result.hijriDateEn)
             .apply()
     }
 
@@ -42,6 +45,29 @@ object PrayerAlarmStore {
     fun countdownEnabled(context: Context): Boolean =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .getBoolean("countdown_notification_enabled", false)
+
+    fun cityLabel(context: Context): String =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getString("city_label", "").orEmpty()
+
+    fun hijriLabel(context: Context, arabic: Boolean): String {
+        val stored = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getString(if (arabic) "hijri_ar" else "hijri_en", "").orEmpty()
+        if (stored.isNotBlank()) return stored
+        val cal = Calendar.getInstance()
+        val h = HijriCalendarHelper.gregorianToHijri(
+            cal.get(Calendar.YEAR), cal.get(Calendar.MONTH) + 1, cal.get(Calendar.DAY_OF_MONTH)
+        )
+        return if (arabic) "%02d %s %d".format(h.day, HijriCalendarHelper.monthNameAr(h.month), h.year)
+        else "%02d %s %d".format(h.day, HijriCalendarHelper.monthNameEn(h.month), h.year)
+    }
+
+    /** Most recent slot that already entered (for the +elapsed timer). */
+    fun lastSlot(context: Context, nowMs: Long = System.currentTimeMillis()): Pair<Slot, Long>? =
+        slots(context).mapNotNull { slot ->
+            val next = nextOccurrenceMs(slot.hhmm, nowMs) ?: return@mapNotNull null
+            slot to (next - 24L * 60 * 60 * 1000)
+        }.filter { it.second <= nowMs }.maxByOrNull { it.second }
 
     fun isArabicUi(context: Context): Boolean =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -102,6 +128,6 @@ object PrayerAlarmStore {
     fun refreshCountdown(context: Context) {
         if (!countdownEnabled(context)) return
         val (slot, at) = nextSlot(context) ?: return
-        PrayerCountdownNotification.show(context, slot.ar, slot.en, at, isArabicUi(context))
+        PrayerCountdownNotification.show(context, slot.ar, slot.en, at, isArabicUi(context), slot.hhmm)
     }
 }

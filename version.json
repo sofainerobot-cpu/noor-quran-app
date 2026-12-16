@@ -1,13 +1,15 @@
 {
-  "versionCode": 11,
-  "versionName": "1.10",
+  "versionCode": 12,
+  "versionName": "1.11",
   "apk": "https://github.com/sofainerobot-cpu/noor-quran-app/releases/download/apk-latest/noor-quran.apk",
   "notes": [
-    "إصلاح عبارة حالة التحديث لتصبح بالعربية الفصحى",
-    "مراجعة جميع النصوص العربية في التطبيق وتحويل ما تبقى منها إلى الفصحى"
+    "إضافة التاريخ الهجري والمدينة ووقت الصلاة والوقت المنقضي منذ الصلاة السابقة إلى إشعار الصلاة الدائم",
+    "ضمان ظهور إشعار الصلاة دائمًا وإعادة جدولته تلقائيًا",
+    "التحقق من منبهات الأذان وإعادة تفعيلها عند فتح التطبيق"
   ],
   "notesEn": [
-    "Fixed the update status message to formal Arabic",
-    "Reviewed all Arabic texts in the app and converted any remaining dialect to Fusha"
+    "Added Hijri date, city, prayer time and elapsed time to the persistent prayer notification",
+    "Ensured the prayer notification always shows and reschedules itself",
+    "Verified adhan alarms and re-armed them on app entry"
   ]
 }
