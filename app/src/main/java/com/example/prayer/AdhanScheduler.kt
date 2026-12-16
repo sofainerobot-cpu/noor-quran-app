@@ -135,10 +135,10 @@ object AdhanScheduler {
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        // Wake at prayer rollover, and at least every 10 minutes as a
+        // Wake at prayer rollover, and at least every 5 minutes as a
         // watchdog: if the user/OEM dismissed the ongoing notification,
-        // the refresh re-posts it so it is always showing.
-        val at = minOf(targetEpochMs + 1_500L, System.currentTimeMillis() + 10 * 60 * 1000L)
+        // the refresh re-posts it so it returns within 5 minutes.
+        val at = minOf(targetEpochMs + 1_500L, System.currentTimeMillis() + 5 * 60 * 1000L)
         val canExact = Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
             alarmManager.canScheduleExactAlarms()
         runCatching {
@@ -147,6 +147,28 @@ object AdhanScheduler {
             } else {
                 alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pending)
             }
+        }.onFailure {
+            runCatching { alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pending) }
+        }
+    }
+
+    /** Notification was swiped away: bring it back after exactly 5 minutes. */
+    fun scheduleCountdownRestore(context: Context) {
+        if (!PrayerAlarmStore.countdownEnabled(context)) return
+        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val intent = Intent(context, AdhanReceiver::class.java).apply {
+            action = AdhanReceiver.ACTION_COUNTDOWN_REFRESH
+        }
+        val pending = PendingIntent.getBroadcast(
+            context, 207, intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val at = System.currentTimeMillis() + 5 * 60 * 1000L
+        val canExact = Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
+            alarmManager.canScheduleExactAlarms()
+        runCatching {
+            if (canExact) alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pending)
+            else alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pending)
         }.onFailure {
             runCatching { alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pending) }
         }
@@ -164,6 +186,14 @@ object AdhanScheduler {
         if (pending != null) {
             alarmManager.cancel(pending)
             pending.cancel()
+        }
+        val restore = PendingIntent.getBroadcast(
+            context, 207, intent,
+            PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
+        )
+        if (restore != null) {
+            alarmManager.cancel(restore)
+            restore.cancel()
         }
     }
 

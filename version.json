@@ -1,11 +1,13 @@
 {
-  "versionCode": 13,
-  "versionName": "1.12",
+  "versionCode": 14,
+  "versionName": "1.13",
   "apk": "https://github.com/sofainerobot-cpu/noor-quran-app/releases/download/apk-latest/noor-quran.apk",
   "notes": [
-    "إصلاح قصّ سطر الوقت المتبقي والمنقضي في إشعار الصلاة ليظهر كاملًا"
+    "إشعار الصلاة يعود بعد 5 دقائق إذا أزيل من الأعلى",
+    "إشعار التحديث يصل مباشرة عند توفر نسخة جديدة"
   ],
   "notesEn": [
-    "Fixed clipped remaining/elapsed timer row in the prayer notification"
+    "Prayer notification returns after 5 minutes if dismissed",
+    "Update notification arrives right when a new version is ready"
   ]
 }

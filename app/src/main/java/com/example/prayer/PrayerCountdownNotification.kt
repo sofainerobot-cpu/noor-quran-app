@@ -64,6 +64,14 @@ object PrayerCountdownNotification {
                 },
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
+            val deletePending = PendingIntent.getBroadcast(
+                context,
+                NOTIFICATION_ID + 1,
+                Intent(context, AdhanReceiver::class.java).apply {
+                    action = AdhanReceiver.ACTION_COUNTDOWN_DISMISSED
+                },
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
             val timeSuffix = if (prayerTime.isNotBlank()) " • $prayerTime" else ""
             val title = if (isArabicUi) {
                 "الصلاة القادمة: $prayerNameAr$timeSuffix"
@@ -136,6 +144,7 @@ object PrayerCountdownNotification {
                 .setSilent(true)
                 .setOnlyAlertOnce(true)
                 .setContentIntent(pending)
+                .setDeleteIntent(deletePending)
                 .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
                 .build()
             manager.notify(NOTIFICATION_ID, notif)

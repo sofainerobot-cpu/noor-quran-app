@@ -138,7 +138,12 @@ object AppUpdateChecker {
         runCatching { NotificationManagerCompat.from(context).notify(NOTIFICATION_ID, notification) }
     }
 
-    /** Daily background check via inexact alarm (no extra dependency). */
+    /**
+     * Background check every 15 minutes via inexact alarm (no extra
+     * dependency), so an update notification arrives right after a new
+     * release is ready instead of up to a day later. notifyIfNew still
+     * notifies only once per version.
+     */
     fun schedulePeriodicCheck(context: Context) {
         val am = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         val intent = Intent(context, AppUpdateReceiver::class.java)
@@ -148,9 +153,9 @@ object AppUpdateChecker {
         )
         runCatching {
             am.setInexactRepeating(
-                AlarmManager.RTC,
-                System.currentTimeMillis() + AlarmManager.INTERVAL_DAY,
-                AlarmManager.INTERVAL_DAY,
+                AlarmManager.RTC_WAKEUP,
+                System.currentTimeMillis() + 15 * 60 * 1000L,
+                15 * 60 * 1000L,
                 pending
             )
         }
@@ -290,6 +295,7 @@ object AppUpdateChecker {
 
 class AppUpdateReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
+        AppUpdateChecker.schedulePeriodicCheck(context)
         val pending = goAsync()
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             runCatching {

@@ -14,6 +14,10 @@ import com.example.R
 
 class AdhanReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action == ACTION_COUNTDOWN_DISMISSED) {
+            AdhanScheduler.scheduleCountdownRestore(context)
+            return
+        }
         if (intent.action == ACTION_COUNTDOWN_REFRESH) {
             PrayerAlarmStore.refreshCountdown(context)
             return
@@ -70,6 +74,7 @@ class AdhanReceiver : BroadcastReceiver() {
     companion object {
         const val CHANNEL_ID = "adhan_prayer_channel_v2"
         const val ACTION_COUNTDOWN_REFRESH = "com.example.prayer.COUNTDOWN_REFRESH"
+        const val ACTION_COUNTDOWN_DISMISSED = "com.example.prayer.COUNTDOWN_DISMISSED"
         const val EXTRA_PRAYER_AR = "prayer_ar"
         const val EXTRA_PRAYER_EN = "prayer_en"
         const val EXTRA_PRAYER_TIME = "prayer_time"
