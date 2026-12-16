@@ -11,6 +11,11 @@
 
     <TextView
         android:id="@+id/prayer_countdown_meta"
+        android:paddingStart="4dp"
+        android:paddingEnd="4dp"
+        android:paddingTop="2dp"
+        android:paddingBottom="2dp"
+        android:lineHeight="18dp"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:ellipsize="end"
@@ -31,7 +36,7 @@
         android:maxLines="1"
         android:textColor="#FFFFFF"
         android:includeFontPadding="false"
-        android:lineHeight="20dp"
+        android:lineHeight="24dp"
         android:textSize="16sp"
         android:textStyle="bold" />
 
@@ -55,7 +60,7 @@
         android:gravity="end"
         android:textColor="#FFD54F"
         android:includeFontPadding="false"
-        android:lineHeight="26dp"
+        android:lineHeight="30dp"
         android:maxLines="1"
         android:textSize="22sp"
         android:textStyle="bold" />
@@ -68,6 +73,7 @@
 
         <Chronometer
             android:id="@+id/prayer_countdown_elapsed"
+            android:lineHeight="21dp"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:includeFontPadding="false"
@@ -77,6 +83,7 @@
 
         <TextView
             android:id="@+id/prayer_countdown_elapsed_label"
+            android:lineHeight="19dp"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginStart="8dp"

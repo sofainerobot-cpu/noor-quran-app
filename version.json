@@ -1,15 +1,15 @@
 {
-  "versionCode": 15,
-  "versionName": "1.14",
+  "versionCode": 16,
+  "versionName": "1.15",
   "apk": "https://github.com/sofainerobot-cpu/noor-quran-app/releases/download/apk-latest/noor-quran.apk",
   "notes": [
     "إشعار الصلاة يعود بعد 5 دقائق إذا أزيل من الأعلى",
     "إشعار التحديث يصل مباشرة عند توفر نسخة جديدة",
-    "إصلاح ظهور حرف الراء في الفجر وهمزة الأربعاء وتسمية الوقت المنقضي في الإشعار"
+    "إصلاح قصّ جميع أسطر إشعار الصلاة: التاريخ والمدينة والصلاة القادمة والعدّادات تظهر كاملة"
   ],
   "notesEn": [
     "Prayer notification returns after 5 minutes if dismissed",
     "Update notification arrives right when a new version is ready",
-    "Fixed clipped letter in Fajr, Wednesday hamza, and elapsed-time label"
+    "Fixed clipping on every prayer-notification line"
   ]
 }
