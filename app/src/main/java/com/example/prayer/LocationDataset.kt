@@ -29,8 +29,104 @@ object LocationDataset {
     class CountryData(
         val divisions: List<DivisionOption>,
         val places: List<CityOption>,
-        val placesByDivision: Map<String, List<CityOption>>
+        val placesByDivision: Map<String, List<CityOption>>,
+        // Pre-normalised search text per place/division, built once in background
+        // at load so typing never re-normalises thousands of names on the UI path.
+        val placeSearchText: List<String> = emptyList(),
+        val divisionSearchText: List<String> = emptyList()
     )
+
+    /** A division of any country, for searching a wilaya/governorate by name
+     *  directly from the country step. */
+    data class DivisionHit(
+        val countryCode: String,
+        val divisionCode: String,
+        val nameAr: String,
+        val nameEn: String
+    )
+
+    @Volatile private var divisionIndexCache: List<DivisionHit>? = null
+    @Volatile private var divisionIndexSearchText: List<String> = emptyList()
+
+    suspend fun divisionIndex(context: Context): List<DivisionHit> = withContext(Dispatchers.IO) {
+        divisionIndexCache?.let { return@withContext it }
+        val list = ArrayList<DivisionHit>()
+        try {
+            context.assets.open("locations/divisions_index.tsv").bufferedReader().useLines { lines ->
+                lines.forEach { line ->
+                    val p = line.split('\t')
+                    if (p.size >= 4) list.add(DivisionHit(p[0], p[1], p[2], p[3]))
+                }
+            }
+        } catch (_: Exception) { }
+        divisionIndexSearchText = list.map { normalize(it.nameAr) + " " + normalize(it.nameEn) }
+        divisionIndexCache = list
+        list
+    }
+
+    /** Ranked division search across all countries (exact, then prefix, then contains). */
+    fun searchDivisions(index: List<DivisionHit>, normalizedQuery: String, limit: Int = 40): List<DivisionHit> {
+        if (normalizedQuery.length < 2) return emptyList()
+        val variants = queryVariants(normalizedQuery)
+        val scored = ArrayList<Pair<Int, DivisionHit>>()
+        for (i in index.indices) {
+            val text = divisionIndexSearchText.getOrNull(i) ?: continue
+            val score = scoreMatch(text, variants)
+            if (score >= 0) scored.add(score to index[i])
+        }
+        return scored.sortedBy { it.first }.take(limit).map { it.second }
+    }
+
+    /** Query plus the same query without the definite article, so «بومرداس»,
+     *  «الجزائر» and «جزائر» all find their wilaya. */
+    fun queryVariants(normalizedQuery: String): List<String> {
+        val q = normalizedQuery.trim()
+        val out = ArrayList<String>(2)
+        out.add(q)
+        if (q.startsWith("ال") && q.length > 3) out.add(q.substring(2))
+        return out
+    }
+
+    private fun scoreMatch(searchText: String, variants: List<String>): Int {
+        var best = -1
+        for (v in variants) {
+            val score = when {
+                searchText == v || searchText.startsWith("$v ") -> 0
+                searchText.startsWith(v) -> 1
+                searchText.contains(" $v") -> 2
+                searchText.contains(v) -> 3
+                else -> -1
+            }
+            if (score >= 0 && (best < 0 || score < best)) best = score
+        }
+        return best
+    }
+
+    /** Ranked place search inside one country, using the precomputed index. */
+    fun searchPlaces(data: CountryData, normalizedQuery: String, divisionCode: String?, limit: Int = 80): List<CityOption> {
+        val variants = queryVariants(normalizedQuery)
+        val scored = ArrayList<Pair<Int, CityOption>>()
+        for (i in data.places.indices) {
+            val place = data.places[i]
+            if (divisionCode != null && place.divisionCode != divisionCode) continue
+            val text = data.placeSearchText.getOrNull(i) ?: continue
+            val score = scoreMatch(text, variants)
+            if (score >= 0) scored.add(score to place)
+        }
+        return scored.sortedBy { it.first }.take(limit).map { it.second }
+    }
+
+    /** Divisions of the opened country matching the query (shown first). */
+    fun searchCountryDivisions(data: CountryData, normalizedQuery: String): List<DivisionOption> {
+        val variants = queryVariants(normalizedQuery)
+        val scored = ArrayList<Pair<Int, DivisionOption>>()
+        for (i in data.divisions.indices) {
+            val text = data.divisionSearchText.getOrNull(i) ?: continue
+            val score = scoreMatch(text, variants)
+            if (score >= 0) scored.add(score to data.divisions[i])
+        }
+        return scored.sortedBy { it.first }.map { it.second }
+    }
 
     /** Local names of the division levels, per country system. (level1Ar, level2Ar, level1En, level2En) */
     fun divisionLabels(countryCode: String): Array<String> =
@@ -175,7 +271,14 @@ object LocationDataset {
                 }
                 .filter { it.placeCount > 0 }
                 .sortedBy { it.code }
-            val data = CountryData(divisions, places, byDiv)
+            val placeSearchText = places.map {
+                normalize(it.cityAr) + " " + normalize(it.cityEn) + " " +
+                    normalize(it.divisionAr) + " " + normalize(it.divisionEn)
+            }
+            val divisionSearchText = divisions.map {
+                normalize(it.nameAr) + " " + normalize(it.nameEn)
+            }
+            val data = CountryData(divisions, places, byDiv, placeSearchText, divisionSearchText)
             synchronized(cache) { cache[code] = data }
             data
         }
@@ -192,8 +295,11 @@ object LocationDataset {
 
     /** Normalise Arabic for search: strip diacritics/tatweel, unify hamza forms. */
     fun normalize(s: String): String {
-        val sb = StringBuilder(s.length)
-        for (ch in s.lowercase()) {
+        // Strip Latin accents too, so "Boumerdes" finds "Boumerdès".
+        val plain = java.text.Normalizer.normalize(s, java.text.Normalizer.Form.NFD)
+            .replace(Regex("\\p{Mn}+"), "")
+        val sb = StringBuilder(plain.length)
+        for (ch in plain.lowercase()) {
             when (ch) {
                 'أ', 'إ', 'آ' -> sb.append('ا')
                 'ة' -> sb.append('ه')
@@ -205,7 +311,8 @@ object LocationDataset {
                 else -> sb.append(ch)
             }
         }
-        return sb.toString().trim()
+        return sb.toString().replace(Regex("[^\\p{L}\\p{N} ]"), " ")
+            .replace(Regex("\\s+"), " ").trim()
     }
 
     fun matches(place: CityOption, normalizedQuery: String): Boolean =

@@ -1,6 +1,6 @@
 package com.example.ui.screens
 
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -29,7 +29,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -40,6 +39,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -77,8 +77,14 @@ fun PrayerLocationPickerSheet(
     var countryData by remember { mutableStateOf<LocationDataset.CountryData?>(null) }
     var loading by remember { mutableStateOf(false) }
     var searchResults by remember { mutableStateOf<List<CityOption>>(emptyList()) }
+    var divisionResults by remember { mutableStateOf<List<DivisionOption>>(emptyList()) }
+    var globalDivisionHits by remember { mutableStateOf<List<LocationDataset.DivisionHit>>(emptyList()) }
+    var pendingDivisionCode by remember { mutableStateOf<String?>(null) }
 
-    LaunchedEffect(Unit) { counts = LocationDataset.placeCounts(context) }
+    LaunchedEffect(Unit) {
+        counts = LocationDataset.placeCounts(context)
+        LocationDataset.divisionIndex(context)
+    }
 
     LaunchedEffect(selectedCountry) {
         val country = selectedCountry
@@ -87,25 +93,41 @@ fun PrayerLocationPickerSheet(
         query = ""
         if (country != null) {
             loading = true
-            countryData = LocationDataset.loadCountry(context, country)
+            val data = LocationDataset.loadCountry(context, country)
+            countryData = data
+            val pending = pendingDivisionCode
+            if (pending != null) {
+                selectedDivision = data.divisions.firstOrNull { it.code == pending }
+                pendingDivisionCode = null
+            }
             loading = false
         }
     }
 
-    // Debounced background search inside the opened country (all divisions).
-    LaunchedEffect(query, countryData, selectedDivision) {
-        val data = countryData
+    // Debounced background search: divisions first, then ranked places.
+    // At the country step, divisions of ALL countries are searchable by name
+    // (typing a wilaya name finds it directly).
+    LaunchedEffect(query, countryData, selectedDivision, selectedCountry) {
         val q = LocationDataset.normalize(query)
-        if (data == null || q.length < 2) {
-            searchResults = emptyList()
+        if (q.length < 2) {
+            searchResults = emptyList(); divisionResults = emptyList(); globalDivisionHits = emptyList()
             return@LaunchedEffect
         }
-        delay(200L)
-        searchResults = withContext(Dispatchers.Default) {
-            val pool = if (selectedDivision != null) {
-                data.placesByDivision[selectedDivision!!.code] ?: emptyList()
-            } else data.places
-            pool.asSequence().filter { LocationDataset.matches(it, q) }.take(60).toList()
+        delay(150L)
+        if (selectedCountry == null) {
+            val index = LocationDataset.divisionIndex(context)
+            globalDivisionHits = withContext(Dispatchers.Default) {
+                LocationDataset.searchDivisions(index, q)
+            }
+            searchResults = emptyList(); divisionResults = emptyList()
+        } else {
+            val data = countryData ?: return@LaunchedEffect
+            val (divs, places) = withContext(Dispatchers.Default) {
+                val d = if (selectedDivision == null) LocationDataset.searchCountryDivisions(data, q) else emptyList()
+                val pl = LocationDataset.searchPlaces(data, q, selectedDivision?.code)
+                d to pl
+            }
+            divisionResults = divs; searchResults = places; globalDivisionHits = emptyList()
         }
     }
 
@@ -116,7 +138,7 @@ fun PrayerLocationPickerSheet(
             if (q.isEmpty()) PrayerLocationsCatalog.countries
             else PrayerLocationsCatalog.countries.filter {
                 LocationDataset.normalize(it.nameAr).contains(q) ||
-                    it.nameEn.lowercase().contains(q) || it.code.lowercase() == q
+                    LocationDataset.normalize(it.nameEn).contains(q) || it.code.lowercase() == q
             }
         }
     }
@@ -212,7 +234,7 @@ fun PrayerLocationPickerSheet(
                 when {
                     // STEP 1: countries
                     selectedCountry == null -> {
-                        items(filteredCountries, key = { it.code }) { country ->
+                        items(filteredCountries, key = { it.code }, contentType = { "row" }) { country ->
                             PickerRow(
                                 title = if (isArabicUi) "${country.flagEmoji}  ${country.nameAr}" else "${country.flagEmoji}  ${country.nameEn}",
                                 subtitle = if (isArabicUi) country.nameEn else country.nameAr,
@@ -222,13 +244,42 @@ fun PrayerLocationPickerSheet(
                                 onClick = { selectedCountry = country }
                             )
                         }
+                        if (query.trim().length >= 2) {
+                            items(globalDivisionHits, key = { "hit_${it.countryCode}_${it.divisionCode}" }, contentType = { "row" }) { hit ->
+                                val country = PrayerLocationsCatalog.countries.firstOrNull { it.code == hit.countryCode }
+                                val hitLabels = LocationDataset.divisionLabels(hit.countryCode)
+                                PickerRow(
+                                    title = if (isArabicUi) "${hitLabels[0]} ${hit.nameAr}" else "${hitLabels[2]} ${hit.nameEn}",
+                                    subtitle = if (isArabicUi) "${country?.flagEmoji ?: ""} ${country?.nameAr ?: hit.countryCode} · ${hit.nameEn}"
+                                               else "${country?.flagEmoji ?: ""} ${country?.nameEn ?: hit.countryCode} · ${hit.nameAr}",
+                                    trailing = "",
+                                    onClick = {
+                                        if (country != null) {
+                                            pendingDivisionCode = hit.divisionCode
+                                            selectedCountry = country
+                                        }
+                                    }
+                                )
+                            }
+                            if (filteredCountries.isEmpty() && globalDivisionHits.isEmpty()) {
+                                item(key = "none_country") { EmptyNote(isArabicUi) }
+                            }
+                        }
                     }
                     // Search results inside country
                     query.trim().length >= 2 -> {
-                        if (searchResults.isEmpty() && !loading) {
+                        if (searchResults.isEmpty() && divisionResults.isEmpty() && !loading) {
                             item(key = "none") { EmptyNote(isArabicUi) }
                         }
-                        items(searchResults, key = { "${it.divisionCode}_${it.cityEn}_${it.latitude}_${it.longitude}" }) { place ->
+                        items(divisionResults, key = { "div_${it.code}" }, contentType = { "row" }) { division ->
+                            PickerRow(
+                                title = if (isArabicUi) "$divLabel ${division.nameAr}" else "$divLabel ${division.nameEn}",
+                                subtitle = if (isArabicUi) division.nameEn else division.nameAr,
+                                trailing = if (isArabicUi) "${division.placeCount} $placeLabel" else "${division.placeCount}",
+                                onClick = { selectedDivision = division; query = "" }
+                            )
+                        }
+                        items(searchResults, key = { "${it.divisionCode}_${it.cityEn}_${it.latitude}_${it.longitude}" }, contentType = { "row" }) { place ->
                             CityPickerRow(place, isArabicUi, divLabel) {
                                 onSelectCity(place); onDismiss()
                             }
@@ -240,13 +291,13 @@ fun PrayerLocationPickerSheet(
                         if (divisions.isEmpty() && !loading) {
                             // No division data: fall back to flat place list
                             val places = countryData?.places ?: emptyList()
-                            items(places.take(200), key = { "${it.cityEn}_${it.latitude}" }) { place ->
+                            items(places.take(200), key = { "${it.cityEn}_${it.latitude}" }, contentType = { "row" }) { place ->
                                 CityPickerRow(place, isArabicUi, divLabel) {
                                     onSelectCity(place); onDismiss()
                                 }
                             }
                         }
-                        items(divisions, key = { it.code }) { division ->
+                        items(divisions, key = { it.code }, contentType = { "row" }) { division ->
                             PickerRow(
                                 title = if (isArabicUi) "$divLabel ${division.nameAr}" else "$divLabel ${division.nameEn}",
                                 subtitle = if (isArabicUi) division.nameEn else division.nameAr,
@@ -258,7 +309,7 @@ fun PrayerLocationPickerSheet(
                     // STEP 3: places in division
                     else -> {
                         val places = countryData?.placesByDivision?.get(selectedDivision!!.code) ?: emptyList()
-                        items(places, key = { "${it.cityEn}_${it.latitude}_${it.longitude}" }) { place ->
+                        items(places, key = { "${it.cityEn}_${it.latitude}_${it.longitude}" }, contentType = { "row" }) { place ->
                             CityPickerRow(place, isArabicUi, divLabel) {
                                 onSelectCity(place); onDismiss()
                             }
@@ -283,60 +334,56 @@ private fun EmptyNote(isArabicUi: Boolean) {
 
 @Composable
 private fun PickerRow(title: String, subtitle: String, trailing: String, onClick: () -> Unit) {
-    Surface(
-        shape = RoundedCornerShape(12.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f),
-        border = BorderStroke(0.7.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.25f)),
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick)
+    Row(
+        Modifier.fillMaxWidth().height(62.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Column(Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (subtitle.isNotBlank()) Text(subtitle, style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-            if (trailing.isNotBlank()) Text(trailing, style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.primary)
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold,
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (subtitle.isNotBlank()) Text(subtitle, style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
+        if (trailing.isNotBlank()) Text(trailing, style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.primary)
     }
 }
 
 @Composable
 private fun CityPickerRow(city: CityOption, isArabicUi: Boolean, divLabel: String, onClick: () -> Unit) {
-    Surface(
-        shape = RoundedCornerShape(12.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f),
-        border = BorderStroke(0.6.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)),
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick)
+    Row(
+        Modifier.fillMaxWidth().height(62.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Icon(Icons.Filled.LocationCity, contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
-            Column(Modifier.weight(1f)) {
-                Text(
-                    if (isArabicUi) city.cityAr else city.cityEn,
-                    style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis
-                )
-                val sub = if (isArabicUi) {
+        Icon(Icons.Filled.LocationCity, contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                if (isArabicUi) city.cityAr else city.cityEn,
+                style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold,
+                maxLines = 1, overflow = TextOverflow.Ellipsis
+            )
+            val sub = remember(city, isArabicUi, divLabel) {
+                if (isArabicUi) {
                     listOf(city.cityEn, if (city.divisionAr.isNotBlank()) "$divLabel ${city.divisionAr}" else "")
                         .filter { it.isNotBlank() }.joinToString(" · ")
                 } else {
                     listOf(city.cityAr, if (city.divisionEn.isNotBlank()) "$divLabel ${city.divisionEn}" else "")
                         .filter { it.isNotBlank() }.joinToString(" · ")
                 }
-                if (sub.isNotBlank()) Text(sub, style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
+            if (sub.isNotBlank()) Text(sub, style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }

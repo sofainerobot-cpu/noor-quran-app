@@ -10,8 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -86,409 +85,576 @@ fun SettingsSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState
     ) {
-        Column(
+        LazyColumn(
             modifier = Modifier
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp)
-                .navigationBarsPadding()
-                .padding(bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+                .navigationBarsPadding(),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 24.dp)
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = strings.settingsTitle,
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold
-                )
-                TextButton(
-                    onClick = onDismiss,
-                    modifier = Modifier.testTag("settings_close_button")
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(strings.close)
-                }
-            }
-
-            // App Language
-            Text(text = strings.languageLabel, style = MaterialTheme.typography.titleSmall)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                AppLanguage.entries.forEach { lang ->
-                    FilterChip(
-                        selected = settings.appLanguage == lang,
-                        onClick = { onLanguageChange(lang) },
-                        label = { Text(lang.label) },
-                        modifier = Modifier.testTag("lang_chip_${lang.code}")
+                    Text(
+                        text = strings.settingsTitle,
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold
                     )
-                }
-            }
-
-            // Theme Mode
-            Text(text = strings.themeLabel, style = MaterialTheme.typography.titleSmall)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                val themes = listOf(
-                    AppThemeMode.SYSTEM to (if (isArabicUi) "تلقائي" else "System"),
-                    AppThemeMode.LIGHT to (if (isArabicUi) "فاتح" else "Light"),
-                    AppThemeMode.SEPIA to (if (isArabicUi) "ورق المصحف" else "Sepia"),
-                    AppThemeMode.DARK to (if (isArabicUi) "ليلي" else "Night")
-                )
-                themes.forEach { (mode, label) ->
-                    FilterChip(
-                        selected = settings.themeMode == mode,
-                        onClick = { onThemeModeChange(mode) },
-                        label = { Text(label) },
-                        modifier = Modifier.testTag("theme_chip_${mode.name.lowercase()}")
-                    )
-                }
-            }
-
-            // Accent Color Personalization
-            Text(text = strings.accentColorLabel, style = MaterialTheme.typography.titleSmall)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                AccentStyle.entries.forEach { accent ->
-                    val swatch = when (accent) {
-                        AccentStyle.EMERALD -> Color(0xFF148F77)
-                        AccentStyle.GOLD -> Color(0xFFDFB96B)
-                        AccentStyle.TEAL -> Color(0xFF0F8E9B)
+                    TextButton(
+                        onClick = onDismiss,
+                        modifier = Modifier.testTag("settings_close_button")
+                    ) {
+                        Text(strings.close)
                     }
-                    FilterChip(
-                        selected = settings.accentStyle == accent,
-                        onClick = { onAccentStyleChange(accent) },
-                        leadingIcon = {
-                            Box(
-                                modifier = Modifier
-                                    .size(12.dp)
-                                    .clip(CircleShape)
-                                    .background(swatch)
-                            )
-                        },
-                        label = { Text(if (isArabicUi) accent.labelAr else accent.labelEn) },
-                        modifier = Modifier.testTag("accent_chip_${accent.name.lowercase()}")
-                    )
+                }
+
                 }
             }
-
-            // Mushaf Page Style (Madinah / Indo-Pak)
-            Text(text = strings.mushafPageStyleLabel, style = MaterialTheme.typography.titleSmall)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                MushafPageStyle.entries.forEach { style ->
-                    FilterChip(
-                        selected = settings.mushafPageStyle == style,
-                        onClick = { onMushafPageStyleChange(style) },
-                        label = { Text(if (isArabicUi) style.labelAr else style.labelEn) },
-                        modifier = Modifier.testTag("mushaf_style_${style.name.lowercase()}")
-                    )
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                // App Language
                 }
             }
-
-            // Reading Mode
-            Text(text = strings.readingModeLabel, style = MaterialTheme.typography.titleSmall)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                val modes = listOf(
-                    ReadingMode.VERSE_BY_VERSE to strings.verseByVerseMode,
-                    ReadingMode.TAJWEED_MUSHAF to strings.tajweedMode,
-                    ReadingMode.MUSHAF_FLOW to strings.mushafMode,
-                    ReadingMode.TRANSLATION_ONLY to strings.translationOnlyMode
-                )
-                modes.forEach { (mode, label) ->
-                    FilterChip(
-                        selected = settings.readingMode == mode,
-                        onClick = { onReadingModeChange(mode) },
-                        label = { Text(label) },
-                        modifier = Modifier.testTag("reading_mode_${mode.name.lowercase()}")
-                    )
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(text = strings.languageLabel, style = MaterialTheme.typography.titleSmall)
                 }
             }
-
-            // Arabic Script Style
-            Text(text = strings.scriptLabel, style = MaterialTheme.typography.titleSmall)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                ArabicScriptStyle.entries.forEach { script ->
-                    FilterChip(
-                        selected = settings.scriptStyle == script,
-                        onClick = { onScriptChange(script) },
-                        label = { Text(if (isArabicUi) script.labelAr else script.labelEn) },
-                        modifier = Modifier.testTag("script_chip_${script.name.lowercase()}")
-                    )
-                }
-            }
-
-            HorizontalDivider()
-
-            // Font sizes
-            Column {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(strings.arabicFontSizeLabel, style = MaterialTheme.typography.titleSmall)
-                    Text("${settings.arabicFontSizeSp.roundToInt()} sp", style = MaterialTheme.typography.labelLarge)
-                }
-                Slider(
-                    value = settings.arabicFontSizeSp,
-                    onValueChange = onArabicSizeChange,
-                    valueRange = 20f..44f,
-                    modifier = Modifier.testTag("arabic_size_slider")
-                )
-            }
-
-            Column {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(strings.translationFontSizeLabel, style = MaterialTheme.typography.titleSmall)
-                    Text("${settings.translationFontSizeSp.roundToInt()} sp", style = MaterialTheme.typography.labelLarge)
-                }
-                Slider(
-                    value = settings.translationFontSizeSp,
-                    onValueChange = onTranslationSizeChange,
-                    valueRange = 12f..24f,
-                    modifier = Modifier.testTag("translation_size_slider")
-                )
-            }
-
-            HorizontalDivider()
-
-            // Show Translation switch
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(strings.showTranslationLabel, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-                Switch(
-                    checked = settings.showTranslation,
-                    onCheckedChange = onShowTranslationChange,
-                    modifier = Modifier.testTag("show_translation_switch")
-                )
-            }
-
-            // Show Inline Tafsir switch
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(strings.showInlineTafsirLabel, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-                Switch(
-                    checked = settings.showInlineTafsir,
-                    onCheckedChange = onShowInlineTafsirChange,
-                    modifier = Modifier.testTag("show_inline_tafsir_switch")
-                )
-            }
-
-            // Tajweed colors in Verse mode switch
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(strings.tajweedColorsLabel, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-                Switch(
-                    checked = settings.tajweedColorsInVerseMode,
-                    onCheckedChange = onTajweedColorsChange,
-                    modifier = Modifier.testTag("tajweed_verse_colors_switch")
-                )
-            }
-
-            // Primary translation dropdown
-            var primaryMenu by remember { mutableStateOf(false) }
-            val currentPrimary = QuranCatalog.translationEditions.firstOrNull {
-                it.identifier == settings.primaryTranslation
-            } ?: QuranCatalog.translationEditions.first()
-
-            Column {
-                Text(strings.primaryTranslationLabel, style = MaterialTheme.typography.labelMedium)
-                Spacer(modifier = Modifier.height(6.dp))
-                OutlinedButton(
-                    onClick = { primaryMenu = true },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text("${currentPrimary.language} — ${currentPrimary.name}")
-                }
-                DropdownMenu(
-                    expanded = primaryMenu,
-                    onDismissRequest = { primaryMenu = false }
-                ) {
-                    QuranCatalog.translationEditions.forEach { ed ->
-                        DropdownMenuItem(
-                            text = { Text("${ed.language} — ${ed.name}") },
-                            onClick = {
-                                onPrimaryTranslationChange(ed.identifier)
-                                primaryMenu = false
-                            }
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    AppLanguage.entries.forEach { lang ->
+                        FilterChip(
+                            selected = settings.appLanguage == lang,
+                            onClick = { onLanguageChange(lang) },
+                            label = { Text(lang.label) },
+                            modifier = Modifier.testTag("lang_chip_${lang.code}")
                         )
                     }
                 }
-            }
 
-            // Dual side-by-side translation toggle
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(strings.dualTranslationLabel, style = MaterialTheme.typography.titleSmall)
-                Switch(
-                    checked = settings.showSecondaryTranslation,
-                    onCheckedChange = onDualTranslationChange,
-                    modifier = Modifier.testTag("dual_translation_switch")
-                )
+                }
             }
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                // Theme Mode
+                }
+            }
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(text = strings.themeLabel, style = MaterialTheme.typography.titleSmall)
+                }
+            }
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val themes = listOf(
+                        AppThemeMode.SYSTEM to (if (isArabicUi) "تلقائي" else "System"),
+                        AppThemeMode.LIGHT to (if (isArabicUi) "فاتح" else "Light"),
+                        AppThemeMode.SEPIA to (if (isArabicUi) "ورق المصحف" else "Sepia"),
+                        AppThemeMode.DARK to (if (isArabicUi) "ليلي" else "Night")
+                    )
+                    themes.forEach { (mode, label) ->
+                        FilterChip(
+                            selected = settings.themeMode == mode,
+                            onClick = { onThemeModeChange(mode) },
+                            label = { Text(label) },
+                            modifier = Modifier.testTag("theme_chip_${mode.name.lowercase()}")
+                        )
+                    }
+                }
 
-            if (settings.showSecondaryTranslation) {
-                var secMenu by remember { mutableStateOf(false) }
-                val currentSec = QuranCatalog.translationEditions.firstOrNull {
-                    it.identifier == settings.secondaryTranslation
-                } ?: QuranCatalog.translationEditions[4]
+                }
+            }
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                // Accent Color Personalization
+                }
+            }
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(text = strings.accentColorLabel, style = MaterialTheme.typography.titleSmall)
+                }
+            }
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    AccentStyle.entries.forEach { accent ->
+                        val swatch = when (accent) {
+                            AccentStyle.EMERALD -> Color(0xFF148F77)
+                            AccentStyle.GOLD -> Color(0xFFDFB96B)
+                            AccentStyle.TEAL -> Color(0xFF0F8E9B)
+                        }
+                        FilterChip(
+                            selected = settings.accentStyle == accent,
+                            onClick = { onAccentStyleChange(accent) },
+                            leadingIcon = {
+                                Box(
+                                    modifier = Modifier
+                                        .size(12.dp)
+                                        .clip(CircleShape)
+                                        .background(swatch)
+                                )
+                            },
+                            label = { Text(if (isArabicUi) accent.labelAr else accent.labelEn) },
+                            modifier = Modifier.testTag("accent_chip_${accent.name.lowercase()}")
+                        )
+                    }
+                }
+
+                }
+            }
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                // Mushaf Page Style (Madinah / Indo-Pak)
+                }
+            }
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(text = strings.mushafPageStyleLabel, style = MaterialTheme.typography.titleSmall)
+                }
+            }
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    MushafPageStyle.entries.forEach { style ->
+                        FilterChip(
+                            selected = settings.mushafPageStyle == style,
+                            onClick = { onMushafPageStyleChange(style) },
+                            label = { Text(if (isArabicUi) style.labelAr else style.labelEn) },
+                            modifier = Modifier.testTag("mushaf_style_${style.name.lowercase()}")
+                        )
+                    }
+                }
+
+                }
+            }
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                // Reading Mode
+                }
+            }
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(text = strings.readingModeLabel, style = MaterialTheme.typography.titleSmall)
+                }
+            }
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val modes = listOf(
+                        ReadingMode.VERSE_BY_VERSE to strings.verseByVerseMode,
+                        ReadingMode.TAJWEED_MUSHAF to strings.tajweedMode,
+                        ReadingMode.MUSHAF_FLOW to strings.mushafMode,
+                        ReadingMode.TRANSLATION_ONLY to strings.translationOnlyMode
+                    )
+                    modes.forEach { (mode, label) ->
+                        FilterChip(
+                            selected = settings.readingMode == mode,
+                            onClick = { onReadingModeChange(mode) },
+                            label = { Text(label) },
+                            modifier = Modifier.testTag("reading_mode_${mode.name.lowercase()}")
+                        )
+                    }
+                }
+
+                }
+            }
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                // Arabic Script Style
+                }
+            }
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(text = strings.scriptLabel, style = MaterialTheme.typography.titleSmall)
+                }
+            }
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ArabicScriptStyle.entries.forEach { script ->
+                        FilterChip(
+                            selected = settings.scriptStyle == script,
+                            onClick = { onScriptChange(script) },
+                            label = { Text(if (isArabicUi) script.labelAr else script.labelEn) },
+                            modifier = Modifier.testTag("script_chip_${script.name.lowercase()}")
+                        )
+                    }
+                }
+
+                }
+            }
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                HorizontalDivider()
+
+                }
+            }
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                // Font sizes
+                Column {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(strings.arabicFontSizeLabel, style = MaterialTheme.typography.titleSmall)
+                        Text("${settings.arabicFontSizeSp.roundToInt()} sp", style = MaterialTheme.typography.labelLarge)
+                    }
+                    Slider(
+                        value = settings.arabicFontSizeSp,
+                        onValueChange = onArabicSizeChange,
+                        valueRange = 20f..44f,
+                        modifier = Modifier.testTag("arabic_size_slider")
+                    )
+                }
 
                 Column {
-                    Text(strings.secondaryTranslationLabel, style = MaterialTheme.typography.labelMedium)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(strings.translationFontSizeLabel, style = MaterialTheme.typography.titleSmall)
+                        Text("${settings.translationFontSizeSp.roundToInt()} sp", style = MaterialTheme.typography.labelLarge)
+                    }
+                    Slider(
+                        value = settings.translationFontSizeSp,
+                        onValueChange = onTranslationSizeChange,
+                        valueRange = 12f..24f,
+                        modifier = Modifier.testTag("translation_size_slider")
+                    )
+                }
+
+                }
+            }
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                HorizontalDivider()
+
+                }
+            }
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                // Show Translation switch
+                }
+            }
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(strings.showTranslationLabel, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                    Switch(
+                        checked = settings.showTranslation,
+                        onCheckedChange = onShowTranslationChange,
+                        modifier = Modifier.testTag("show_translation_switch")
+                    )
+                }
+
+                }
+            }
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                // Show Inline Tafsir switch
+                }
+            }
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(strings.showInlineTafsirLabel, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                    Switch(
+                        checked = settings.showInlineTafsir,
+                        onCheckedChange = onShowInlineTafsirChange,
+                        modifier = Modifier.testTag("show_inline_tafsir_switch")
+                    )
+                }
+
+                }
+            }
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                // Tajweed colors in Verse mode switch
+                }
+            }
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(strings.tajweedColorsLabel, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                    Switch(
+                        checked = settings.tajweedColorsInVerseMode,
+                        onCheckedChange = onTajweedColorsChange,
+                        modifier = Modifier.testTag("tajweed_verse_colors_switch")
+                    )
+                }
+
+                }
+            }
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                // Primary translation dropdown
+                var primaryMenu by remember { mutableStateOf(false) }
+                val currentPrimary = QuranCatalog.translationEditions.firstOrNull {
+                    it.identifier == settings.primaryTranslation
+                } ?: QuranCatalog.translationEditions.first()
+
+                Column {
+                    Text(strings.primaryTranslationLabel, style = MaterialTheme.typography.labelMedium)
                     Spacer(modifier = Modifier.height(6.dp))
                     OutlinedButton(
-                        onClick = { secMenu = true },
+                        onClick = { primaryMenu = true },
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text("${currentSec.language} — ${currentSec.name}")
+                        Text("${currentPrimary.language} — ${currentPrimary.name}")
                     }
                     DropdownMenu(
-                        expanded = secMenu,
-                        onDismissRequest = { secMenu = false }
+                        expanded = primaryMenu,
+                        onDismissRequest = { primaryMenu = false }
                     ) {
                         QuranCatalog.translationEditions.forEach { ed ->
                             DropdownMenuItem(
                                 text = { Text("${ed.language} — ${ed.name}") },
                                 onClick = {
-                                    onSecondaryTranslationChange(ed.identifier)
-                                    secMenu = false
+                                    onPrimaryTranslationChange(ed.identifier)
+                                    primaryMenu = false
                                 }
                             )
                         }
                     }
                 }
-            }
 
-            // Tafsir Edition
-            var tafsirMenu by remember { mutableStateOf(false) }
-            val currentTafsir = QuranCatalog.tafsirEditions.firstOrNull {
-                it.identifier == settings.tafsirEdition
-            } ?: QuranCatalog.tafsirEditions.first()
-
-            Column {
-                Text(strings.tafsirEditionLabel, style = MaterialTheme.typography.labelMedium)
-                Spacer(modifier = Modifier.height(6.dp))
-                OutlinedButton(
-                    onClick = { tafsirMenu = true },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(if (isArabicUi) currentTafsir.nameAr else currentTafsir.nameEn)
                 }
-                DropdownMenu(
-                    expanded = tafsirMenu,
-                    onDismissRequest = { tafsirMenu = false }
+            }
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                // Dual side-by-side translation toggle
+                }
+            }
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    QuranCatalog.tafsirEditions.forEach { ed ->
-                        DropdownMenuItem(
-                            text = { Text(if (isArabicUi) ed.nameAr else ed.nameEn) },
-                            onClick = {
-                                onTafsirChange(ed.identifier)
-                                tafsirMenu = false
+                    Text(strings.dualTranslationLabel, style = MaterialTheme.typography.titleSmall)
+                    Switch(
+                        checked = settings.showSecondaryTranslation,
+                        onCheckedChange = onDualTranslationChange,
+                        modifier = Modifier.testTag("dual_translation_switch")
+                    )
+                }
+
+                }
+            }
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (settings.showSecondaryTranslation) {
+                    var secMenu by remember { mutableStateOf(false) }
+                    val currentSec = QuranCatalog.translationEditions.firstOrNull {
+                        it.identifier == settings.secondaryTranslation
+                    } ?: QuranCatalog.translationEditions[4]
+
+                    Column {
+                        Text(strings.secondaryTranslationLabel, style = MaterialTheme.typography.labelMedium)
+                        Spacer(modifier = Modifier.height(6.dp))
+                        OutlinedButton(
+                            onClick = { secMenu = true },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("${currentSec.language} — ${currentSec.name}")
+                        }
+                        DropdownMenu(
+                            expanded = secMenu,
+                            onDismissRequest = { secMenu = false }
+                        ) {
+                            QuranCatalog.translationEditions.forEach { ed ->
+                                DropdownMenuItem(
+                                    text = { Text("${ed.language} — ${ed.name}") },
+                                    onClick = {
+                                        onSecondaryTranslationChange(ed.identifier)
+                                        secMenu = false
+                                    }
+                                )
                             }
+                        }
+                    }
+                }
+
+                }
+            }
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                // Tafsir Edition
+                var tafsirMenu by remember { mutableStateOf(false) }
+                val currentTafsir = QuranCatalog.tafsirEditions.firstOrNull {
+                    it.identifier == settings.tafsirEdition
+                } ?: QuranCatalog.tafsirEditions.first()
+
+                Column {
+                    Text(strings.tafsirEditionLabel, style = MaterialTheme.typography.labelMedium)
+                    Spacer(modifier = Modifier.height(6.dp))
+                    OutlinedButton(
+                        onClick = { tafsirMenu = true },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(if (isArabicUi) currentTafsir.nameAr else currentTafsir.nameEn)
+                    }
+                    DropdownMenu(
+                        expanded = tafsirMenu,
+                        onDismissRequest = { tafsirMenu = false }
+                    ) {
+                        QuranCatalog.tafsirEditions.forEach { ed ->
+                            DropdownMenuItem(
+                                text = { Text(if (isArabicUi) ed.nameAr else ed.nameEn) },
+                                onClick = {
+                                    onTafsirChange(ed.identifier)
+                                    tafsirMenu = false
+                                }
+                            )
+                        }
+                    }
+                }
+
+                }
+            }
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                // Reciter
+                var showReciterSheet by remember { mutableStateOf(false) }
+                val currentReciter = QuranCatalog.getReciter(settings.reciterEdition)
+
+                Column {
+                    Text(strings.reciterLabel, style = MaterialTheme.typography.labelMedium)
+                    Spacer(modifier = Modifier.height(6.dp))
+                    OutlinedButton(
+                        onClick = { showReciterSheet = true },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = if (isArabicUi) currentReciter.nameAr else currentReciter.nameEn,
+                            maxLines = 1,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                         )
                     }
                 }
-            }
-
-            // Reciter
-            var showReciterSheet by remember { mutableStateOf(false) }
-            val currentReciter = QuranCatalog.getReciter(settings.reciterEdition)
-
-            Column {
-                Text(strings.reciterLabel, style = MaterialTheme.typography.labelMedium)
-                Spacer(modifier = Modifier.height(6.dp))
-                OutlinedButton(
-                    onClick = { showReciterSheet = true },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(
-                        text = if (isArabicUi) currentReciter.nameAr else currentReciter.nameEn,
-                        maxLines = 1,
-                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                if (showReciterSheet) {
+                    com.example.ui.components.ReciterPickerSheet(
+                        selectedReciterId = settings.reciterEdition,
+                        isArabicUi = isArabicUi,
+                        strings = strings,
+                        onSelectReciter = onReciterChange,
+                        onDismiss = { showReciterSheet = false }
                     )
                 }
-            }
-            if (showReciterSheet) {
-                com.example.ui.components.ReciterPickerSheet(
-                    selectedReciterId = settings.reciterEdition,
-                    isArabicUi = isArabicUi,
-                    strings = strings,
-                    onSelectReciter = onReciterChange,
-                    onDismiss = { showReciterSheet = false }
-                )
-            }
 
-            // Auto scroll
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(strings.autoScrollLabel, style = MaterialTheme.typography.titleSmall)
-                Switch(
-                    checked = settings.autoScrollAudio,
-                    onCheckedChange = onAutoScrollChange,
-                    modifier = Modifier.testTag("auto_scroll_switch")
-                )
+                }
             }
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                // Auto scroll
+                }
+            }
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(strings.autoScrollLabel, style = MaterialTheme.typography.titleSmall)
+                    Switch(
+                        checked = settings.autoScrollAudio,
+                        onCheckedChange = onAutoScrollChange,
+                        modifier = Modifier.testTag("auto_scroll_switch")
+                    )
+                }
 
-            HorizontalDivider()
+                }
+            }
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                HorizontalDivider()
 
-            // Sound Design (Page Turn, Gentle Click, Adhan)
-            Text(
-                text = strings.soundsTitle,
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.secondary
-            )
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(strings.pageTurnSoundLabel, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-                Switch(
-                    checked = settings.pageTurnSoundEnabled,
-                    onCheckedChange = onPageTurnSoundChange,
-                    modifier = Modifier.testTag("page_turn_sound_switch")
-                )
+                }
             }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(strings.buttonClickSoundLabel, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-                Switch(
-                    checked = settings.buttonClickSoundEnabled,
-                    onCheckedChange = onButtonClickSoundChange,
-                    modifier = Modifier.testTag("button_click_sound_switch")
-                )
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                // Sound Design (Page Turn, Gentle Click, Adhan)
+                }
             }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(strings.adhanSoundLabel, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-                Switch(
-                    checked = settings.adhanSoundEnabled,
-                    onCheckedChange = onAdhanSoundChange,
-                    modifier = Modifier.testTag("adhan_sound_switch")
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = strings.soundsTitle,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.secondary
                 )
+                }
+            }
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(strings.pageTurnSoundLabel, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                    Switch(
+                        checked = settings.pageTurnSoundEnabled,
+                        onCheckedChange = onPageTurnSoundChange,
+                        modifier = Modifier.testTag("page_turn_sound_switch")
+                    )
+                }
+                }
+            }
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(strings.buttonClickSoundLabel, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                    Switch(
+                        checked = settings.buttonClickSoundEnabled,
+                        onCheckedChange = onButtonClickSoundChange,
+                        modifier = Modifier.testTag("button_click_sound_switch")
+                    )
+                }
+                }
+            }
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(strings.adhanSoundLabel, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                    Switch(
+                        checked = settings.adhanSoundEnabled,
+                        onCheckedChange = onAdhanSoundChange,
+                        modifier = Modifier.testTag("adhan_sound_switch")
+                    )
+                }
+                }
             }
         }
     }
