@@ -38,6 +38,10 @@
             android:name=".prayer.AdhanReceiver"
             android:exported="false" />
 
+        <receiver
+            android:name=".update.AppUpdateReceiver"
+            android:exported="false" />
+
         <service
             android:name=".prayer.AdhanPlaybackService"
             android:exported="false"

@@ -31,6 +31,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -667,6 +670,54 @@ fun SettingsSheet(
                         onVoiceSelected = onAdhanVoiceChange
                     )
                 }
+                }
+            }
+            item {
+                val ctx = LocalContext.current
+                val scope = rememberCoroutineScope()
+                var checking by remember { mutableStateOf(false) }
+                var updateStatus by remember { mutableStateOf<String?>(null) }
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = if (isArabicUi) "تحديث التطبيق" else "App update",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.secondary
+                    )
+                    Text(
+                        text = (if (isArabicUi) "النسخة الحالية: " else "Current version: ") +
+                            com.example.update.AppUpdateChecker.currentVersionName(ctx),
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    OutlinedButton(
+                        onClick = {
+                            checking = true
+                            updateStatus = null
+                            scope.launch {
+                                val update = com.example.update.AppUpdateChecker.check(ctx, force = true)
+                                checking = false
+                                if (update != null) {
+                                    updateStatus = if (isArabicUi)
+                                        "كاين نسخة جديدة ${update.versionName} — اضغط باش تحملها من تيليغرام"
+                                    else "Version ${update.versionName} available — tap to get it on Telegram"
+                                    com.example.update.AppUpdateChecker.openChannel(ctx, update.channelUrl)
+                                } else {
+                                    updateStatus = if (isArabicUi)
+                                        "راك في آخر نسخة ✅" else "You are on the latest version ✅"
+                                }
+                            }
+                        },
+                        enabled = !checking,
+                        modifier = Modifier.fillMaxWidth().testTag("check_update_button")
+                    ) {
+                        Text(
+                            when {
+                                checking -> if (isArabicUi) "يتحقق…" else "Checking…"
+                                else -> if (isArabicUi) "التحقق من التحديثات" else "Check for updates"
+                            }
+                        )
+                    }
+                    updateStatus?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
                 }
             }
         }

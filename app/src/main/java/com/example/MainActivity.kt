@@ -29,6 +29,7 @@ import androidx.compose.material.icons.outlined.Psychology
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -63,6 +64,11 @@ import com.example.ui.state.MainTab
 import com.example.ui.state.QuranViewModel
 import com.example.ui.state.stringsFor
 import com.example.ui.theme.QuranAppTheme
+import com.example.update.AppUpdateChecker
+import com.example.update.AppUpdateInfo
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import kotlin.math.sqrt
 
 class MainActivity : ComponentActivity() {
@@ -102,6 +108,11 @@ fun QuranAppRoot(
     val layoutDirection = if (isArabicUi) LayoutDirection.Rtl else LayoutDirection.Ltr
     val context = LocalContext.current
     var showSplash by rememberSaveable { mutableStateOf(true) }
+    var availableUpdate by remember { mutableStateOf<AppUpdateInfo?>(null) }
+    LaunchedEffect(Unit) {
+        AppUpdateChecker.schedulePeriodicCheck(context)
+        availableUpdate = AppUpdateChecker.check(context)
+    }
 
     val timeOfDayReflection = remember(isArabicUi) { viewModel.currentTimeOfDayReflection() }
     val isFriday = remember { viewModel.isFridayMode() }
@@ -455,6 +466,32 @@ fun QuranAppRoot(
                     message = celebrationMessage,
                     onFinished = { viewModel.clearCelebration() }
                 )
+
+                availableUpdate?.let { update ->
+                    AlertDialog(
+                        onDismissRequest = { availableUpdate = null },
+                        title = { Text(if (isArabicUi) "تحديث جديد 🌙" else "New update 🌙") },
+                        text = {
+                            Text(
+                                if (isArabicUi)
+                                    "النسخة ${update.versionName} من نور القرآن واجدة. اضغط «تحديث الآن» باش تروح لقناة تيليغرام وتحملها."
+                                else
+                                    "Version ${update.versionName} of Noor Quran is available. Tap Update to get it from our Telegram channel."
+                            )
+                        },
+                        confirmButton = {
+                            TextButton(onClick = {
+                                AppUpdateChecker.openChannel(context, update.channelUrl)
+                                availableUpdate = null
+                            }) { Text(if (isArabicUi) "تحديث الآن" else "Update now") }
+                        },
+                        dismissButton = {
+                            TextButton(onClick = { availableUpdate = null }) {
+                                Text(if (isArabicUi) "لاحقًا" else "Later")
+                            }
+                        }
+                    )
+                }
 
                 if (showSplash) {
                     NoorQuranSplashOverlay(
