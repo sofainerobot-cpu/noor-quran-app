@@ -20,6 +20,9 @@ gradle.buildFinished {
 
 gradle.taskGraph.whenReady {
     allTasks.forEach { t ->
-        if (t.name.contains("minify", true) || t.name.contains("lint", true) || t.name.contains("dex", true) || t.name.contains("package", true) || t.name.contains("shrink", true) || t.name.contains("merge", true)) t.doFirst { println("::notice::TASKSTART " + t.path) }
+        if (t.name in setOf("minifyDebugWithR8", "lintVitalDebug", "packageDebug", "assembleDebug", "compileDebugKotlin", "dexBuilderDebug", "mergeDexDebug", "shrinkDebugRes")) {
+            t.doFirst { println("::notice::TASKSTART " + t.path) }
+            t.doLast { println("::notice::TASKDONE " + t.path) }
+        }
     }
 }
