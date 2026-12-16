@@ -926,7 +926,7 @@ private fun ProphetStoryCard(
                 text = if (isArabicUi) story.storyAr else story.storyEn,
                 style = MaterialTheme.typography.bodyMedium,
                 lineHeight = 22.sp,
-                maxLines = if (expanded) 30 else 3
+                maxLines = if (expanded) Int.MAX_VALUE else 3
             )
 
             Surface(
