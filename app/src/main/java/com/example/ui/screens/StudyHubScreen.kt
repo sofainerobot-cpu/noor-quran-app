@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import com.example.ui.components.RegisterScrollToTop
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -106,7 +108,7 @@ fun StudyHubScreen(
     onResetKhatmah: () -> Unit,
     onOpenKhatmahPortion: () -> Unit,
     onToggleKidsSurah: (Int) -> Unit,
-    scrollToTopSignal: Int = 0,
+    scrollToTopBus: com.example.ui.components.ScrollToTopBus? = null,
     modifier: Modifier = Modifier
 ) {
     var selectedSubTab by rememberSaveable { mutableIntStateOf(0) } // 0=Hifz, 1=Khatmah, 2=Kids, 3=Tajweed, 4=Quiz
@@ -116,18 +118,7 @@ fun StudyHubScreen(
         contentAlignment = Alignment.TopCenter
     ) {
     val mainListState = rememberLazyListState()
-    LaunchedEffect(scrollToTopSignal) {
-        if (scrollToTopSignal > 0) {
-            // Far down (e.g. end of the 114-surah list): animated scrolling composes
-            // every row on the way up and stutters on weak phones -> jump instantly.
-            // Near the top a short animation still feels smooth.
-            if (mainListState.firstVisibleItemIndex <= 6) {
-                mainListState.animateScrollToItem(0)
-            } else {
-                mainListState.scrollToItem(0)
-            }
-        }
-    }
+    RegisterScrollToTop(scrollToTopBus, mainListState)
 
         LazyColumn(
             state = mainListState,

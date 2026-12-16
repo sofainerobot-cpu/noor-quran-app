@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import com.example.ui.components.RegisterScrollToTop
+
 import android.content.Context
 import android.os.Build
 import android.os.VibrationEffect
@@ -120,7 +122,7 @@ fun SpiritualScreen(
     onSetTasbihPreset: (Int) -> Unit,
     onPlayAyahRange: (surahNumber: Int, startAyah: Int, endAyah: Int, repeatEach: Int) -> Unit,
     onOpenVerse: (surahNumber: Int, ayahNumber: Int) -> Unit,
-    scrollToTopSignal: Int = 0,
+    scrollToTopBus: com.example.ui.components.ScrollToTopBus? = null,
     modifier: Modifier = Modifier
 ) {
     // 0 = Adhkar, 1 = Tasbih, 2 = Ruqyah, 3 = 99 Names, 4 = Prophets
@@ -175,18 +177,7 @@ fun SpiritualScreen(
         contentAlignment = Alignment.TopCenter
     ) {
     val mainListState = rememberLazyListState()
-    LaunchedEffect(scrollToTopSignal) {
-        if (scrollToTopSignal > 0) {
-            // Far down (e.g. end of the 114-surah list): animated scrolling composes
-            // every row on the way up and stutters on weak phones -> jump instantly.
-            // Near the top a short animation still feels smooth.
-            if (mainListState.firstVisibleItemIndex <= 6) {
-                mainListState.animateScrollToItem(0)
-            } else {
-                mainListState.scrollToItem(0)
-            }
-        }
-    }
+    RegisterScrollToTop(scrollToTopBus, mainListState)
 
         LazyColumn(
             state = mainListState,

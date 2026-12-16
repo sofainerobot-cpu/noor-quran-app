@@ -81,7 +81,7 @@ fun QuranAppRoot(
 ) {
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val selectedTab by viewModel.selectedTab.collectAsStateWithLifecycle()
-    var scrollToTopSignal by remember { mutableIntStateOf(0) }
+    val scrollToTopBus = remember { com.example.ui.components.ScrollToTopBus() }
     val homeSearch by viewModel.homeSearchQuery.collectAsStateWithLifecycle()
     val readerState by viewModel.readerState.collectAsStateWithLifecycle()
     val exploreState by viewModel.exploreState.collectAsStateWithLifecycle()
@@ -266,7 +266,7 @@ fun QuranAppRoot(
                                     selectedTab = selectedTab,
                                     onSelect = { tab ->
                                         // Re-tapping the current tab scrolls its list back to top
-                                        if (tab == selectedTab) scrollToTopSignal++
+                                        if (tab == selectedTab) scrollToTopBus.trigger()
                                         else viewModel.selectTab(tab)
                                     }
                                 )
@@ -281,7 +281,7 @@ fun QuranAppRoot(
                         ) {
                             when (selectedTab) {
                                 MainTab.HOME -> HomeScreen(
-                                    scrollToTopSignal = scrollToTopSignal,
+                                    scrollToTopBus = scrollToTopBus,
                                     settings = settings,
                                     strings = strings,
                                     isArabicUi = isArabicUi,
@@ -315,7 +315,7 @@ fun QuranAppRoot(
                                 )
 
                                 MainTab.STUDY -> StudyHubScreen(
-                                    scrollToTopSignal = scrollToTopSignal,
+                                    scrollToTopBus = scrollToTopBus,
                                     settings = settings,
                                     strings = strings,
                                     isArabicUi = isArabicUi,
@@ -339,7 +339,7 @@ fun QuranAppRoot(
                                 )
 
                                 MainTab.PRAYER -> PrayerScreen(
-                                    scrollToTopSignal = scrollToTopSignal,
+                                    scrollToTopBus = scrollToTopBus,
                                     settings = settings,
                                     prayerState = prayerState,
                                     countdownTextFlow = viewModel.prayerCountdownText,
@@ -356,7 +356,7 @@ fun QuranAppRoot(
                                 )
 
                                 MainTab.SPIRITUAL -> SpiritualScreen(
-                                    scrollToTopSignal = scrollToTopSignal,
+                                    scrollToTopBus = scrollToTopBus,
                                     settings = settings,
                                     adhkarCounts = adhkarCounts,
                                     strings = strings,
@@ -374,7 +374,7 @@ fun QuranAppRoot(
                                 )
 
                                 MainTab.LIBRARY -> LibraryScreen(
-                                    scrollToTopSignal = scrollToTopSignal,
+                                    scrollToTopBus = scrollToTopBus,
                                     settings = settings,
                                     exploreState = exploreState,
                                     bookmarks = bookmarks,

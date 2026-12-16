@@ -182,13 +182,8 @@ fun ReaderScreen(
             }
             if (targetIdx >= 0) {
                 val targetItem = (targetIdx + 1).coerceAtLeast(0)
-                // Long animated jumps compose every ayah in between and lag; jump
-                // instantly when far, animate only for nearby targets.
-                if (kotlin.math.abs(targetItem - listState.firstVisibleItemIndex) <= 6) {
-                    listState.animateScrollToItem(targetItem)
-                } else {
-                    listState.scrollToItem(targetItem)
-                }
+                // Always instant: animated jumps compose rows in between and lag.
+                listState.scrollToItem(targetItem)
             }
         }
     }

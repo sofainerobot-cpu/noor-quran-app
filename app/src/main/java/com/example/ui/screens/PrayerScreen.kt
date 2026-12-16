@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import com.example.ui.components.RegisterScrollToTop
+
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
@@ -113,7 +115,7 @@ fun PrayerScreen(
     onToggleAdhanSound: (Boolean) -> Unit,
     onAdhanVoiceChange: (String) -> Unit,
     onLogTaraweeh: (Int) -> Unit,
-    scrollToTopSignal: Int = 0,
+    scrollToTopBus: com.example.ui.components.ScrollToTopBus? = null,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -151,18 +153,7 @@ fun PrayerScreen(
         contentAlignment = Alignment.TopCenter
     ) {
     val mainListState = rememberLazyListState()
-    LaunchedEffect(scrollToTopSignal) {
-        if (scrollToTopSignal > 0) {
-            // Far down (e.g. end of the 114-surah list): animated scrolling composes
-            // every row on the way up and stutters on weak phones -> jump instantly.
-            // Near the top a short animation still feels smooth.
-            if (mainListState.firstVisibleItemIndex <= 6) {
-                mainListState.animateScrollToItem(0)
-            } else {
-                mainListState.scrollToItem(0)
-            }
-        }
-    }
+    RegisterScrollToTop(scrollToTopBus, mainListState)
 
         LazyColumn(
             state = mainListState,

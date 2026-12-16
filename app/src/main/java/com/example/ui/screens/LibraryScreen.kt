@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import com.example.ui.components.RegisterScrollToTop
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
@@ -126,7 +128,7 @@ fun LibraryScreen(
     onDownloadSurahAudio: (reciterId: String, surahNumber: Int) -> Unit,
     onDeleteSurahAudio: (reciterId: String, surahNumber: Int) -> Unit,
     onReciterSelected: (String) -> Unit,
-    scrollToTopSignal: Int = 0,
+    scrollToTopBus: com.example.ui.components.ScrollToTopBus? = null,
     modifier: Modifier = Modifier
 ) {
     val launchVoiceSearch = rememberVoiceSearchLauncher(
@@ -152,18 +154,7 @@ fun LibraryScreen(
         contentAlignment = Alignment.TopCenter
     ) {
     val mainListState = rememberLazyListState()
-    LaunchedEffect(scrollToTopSignal) {
-        if (scrollToTopSignal > 0) {
-            // Far down (e.g. end of the 114-surah list): animated scrolling composes
-            // every row on the way up and stutters on weak phones -> jump instantly.
-            // Near the top a short animation still feels smooth.
-            if (mainListState.firstVisibleItemIndex <= 6) {
-                mainListState.animateScrollToItem(0)
-            } else {
-                mainListState.scrollToItem(0)
-            }
-        }
-    }
+    RegisterScrollToTop(scrollToTopBus, mainListState)
 
         LazyColumn(
             state = mainListState,
