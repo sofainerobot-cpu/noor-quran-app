@@ -25,6 +25,8 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -62,6 +64,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -70,6 +73,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -183,8 +189,19 @@ fun ReaderScreen(
             }
             if (targetIdx >= 0) {
                 val targetItem = (targetIdx + 1).coerceAtLeast(0)
-                // Always instant: animated jumps compose rows in between and lag.
-                listState.scrollToItem(targetItem)
+                val info = listState.layoutInfo
+                val visible = info.visibleItemsInfo.firstOrNull { it.index == targetItem }
+                val viewport = info.viewportEndOffset - info.viewportStartOffset
+                when {
+                    // Already comfortably on screen: don't move at all.
+                    visible != null && visible.offset >= 0 &&
+                        visible.offset + visible.size <= viewport -> Unit
+                    // Nearby (next ayah): short smooth glide, no jump.
+                    visible != null || kotlin.math.abs(targetItem - listState.firstVisibleItemIndex) <= 2 ->
+                        listState.animateScrollToItem(targetItem, -(viewport / 4))
+                    // Far away (opening a surah): instant, animated jumps lag.
+                    else -> listState.scrollToItem(targetItem)
+                }
             }
         }
     }
@@ -897,6 +914,45 @@ private fun MushafFlowView(
         audioState.ayahNumber
     } else -1
 
+    // Line offset (px, inside its page card) of the playing ayah, reported
+    // by the card once laid out. Lets the list keep the exact line visible
+    // even inside a page card taller than the screen.
+    val activeAyahOffsets = remember { mutableStateMapOf<Int, Int>() }
+    val headerCount = 1 + if (tajweedColored) 1 else 0
+
+    LaunchedEffect(playingAyahNum, settings.autoScrollAudio, activeAyahOffsets[playingAyahNum]) {
+        if (!settings.autoScrollAudio || playingAyahNum <= 0) return@LaunchedEffect
+        if (mushafListState.isScrollInProgress) return@LaunchedEffect
+        val pageIdx = pages.indexOfFirst { (_, pageAyahs) ->
+            pageAyahs.any { it.numberInSurah == playingAyahNum }
+        }
+        if (pageIdx < 0) return@LaunchedEffect
+        val itemIndex = headerCount + pageIdx
+        val ayahOffset = activeAyahOffsets[playingAyahNum]
+        val info = mushafListState.layoutInfo
+        val viewport = info.viewportEndOffset - info.viewportStartOffset
+        if (viewport <= 0) return@LaunchedEffect
+        val visible = info.visibleItemsInfo.firstOrNull { it.index == itemIndex }
+        if (visible != null && ayahOffset != null) {
+            // Keep the playing line about a third down the screen.
+            val delta = (visible.offset + ayahOffset) - viewport / 3
+            if (kotlin.math.abs(delta) > 48) {
+                mushafListState.animateScrollBy(delta.toFloat(), tween(450))
+            }
+        } else if (visible == null) {
+            // Page off-screen: go straight there (precise offset if known);
+            // once composed the card reports its line and we glide to it.
+            val targetOffset = if (ayahOffset != null) {
+                (ayahOffset - viewport / 3).coerceAtLeast(0)
+            } else 0
+            if (kotlin.math.abs(itemIndex - mushafListState.firstVisibleItemIndex) <= 1) {
+                mushafListState.animateScrollToItem(itemIndex, targetOffset)
+            } else {
+                mushafListState.scrollToItem(itemIndex, targetOffset)
+            }
+        }
+    }
+
     LazyColumn(
         state = mushafListState,
         modifier = Modifier
@@ -935,7 +991,12 @@ private fun MushafFlowView(
                 arabicFontSizeSp = settings.arabicFontSizeSp,
                 isArabicUi = isArabicUi,
                 arabicFont = arabicFont,
-                onSelectAyah = onSelectAyah
+                onSelectAyah = onSelectAyah,
+                onActiveAyahOffset = { ayahNum, offsetPx ->
+                    if (activeAyahOffsets[ayahNum] != offsetPx) {
+                        activeAyahOffsets[ayahNum] = offsetPx
+                    }
+                }
             )
         }
 
@@ -962,7 +1023,8 @@ private fun MushafPageCard(
     arabicFontSizeSp: Float,
     isArabicUi: Boolean,
     arabicFont: androidx.compose.ui.text.font.FontFamily,
-    onSelectAyah: (AyahItem) -> Unit
+    onSelectAyah: (AyahItem) -> Unit,
+    onActiveAyahOffset: (Int, Int) -> Unit = { _, _ -> }
 ) {
     val primaryColor = MaterialTheme.colorScheme.primary
     val goldColor = MaterialTheme.colorScheme.secondary
@@ -1012,6 +1074,18 @@ private fun MushafPageCard(
     }
 
     var textLayoutResult by remember(pageNum) { mutableStateOf<TextLayoutResult?>(null) }
+    var textTopInCardPx by remember(pageNum) { mutableStateOf(0) }
+    val cardPaddingPx = with(LocalDensity.current) { 20.dp.roundToPx() }
+
+    // Report where the playing ayah's line sits inside this card so the
+    // list can auto-scroll and keep that exact line on screen.
+    LaunchedEffect(activeAyahNumber, textLayoutResult, textTopInCardPx) {
+        val layout = textLayoutResult ?: return@LaunchedEffect
+        val range = basePage.second[activeAyahNumber] ?: return@LaunchedEffect
+        val line = layout.getLineForOffset(range.first)
+        val lineTop = layout.getLineTop(line).toInt()
+        onActiveAyahOffset(activeAyahNumber, cardPaddingPx + textTopInCardPx + lineTop)
+    }
 
     Card(
         shape = RoundedCornerShape(if (isIndoPak) 14.dp else 22.dp),
@@ -1059,6 +1133,7 @@ private fun MushafPageCard(
                     onTextLayout = { textLayoutResult = it },
                     modifier = Modifier
                         .fillMaxWidth()
+                        .onGloballyPositioned { textTopInCardPx = it.positionInParent().y.toInt() }
                         .pointerInput(annotatedText) {
                             detectTapGestures(
                                 onDoubleTap = {
