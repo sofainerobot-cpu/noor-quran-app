@@ -8,6 +8,9 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.provider.Settings
+import androidx.core.content.FileProvider
+import java.io.File
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
@@ -20,17 +23,21 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 
-data class AppUpdateInfo(val versionCode: Long, val versionName: String, val channelUrl: String)
+data class AppUpdateInfo(val versionCode: Long, val versionName: String, val channelUrl: String, val apkUrl: String = AppUpdateChecker.APK_URL)
 
 /**
  * Update check against version.json in the app's GitHub repo. When a newer
  * versionCode exists, the user is prompted in-app and by notification;
- * tapping opens the Telegram channel where the new APK is posted.
+ * tapping downloads the APK from GitHub inside the app (progress shown)
+ * and triggers the system installer directly — no Telegram redirect.
  * To ship an update: bump versionCode/versionName in app/build.gradle.kts
- * AND version.json, post the APK in the channel.
+ * AND version.json (apk field = GitHub release asset).
  */
 object AppUpdateChecker {
     const val CHANNEL_URL = "https://t.me/sofaineroboot"
+    const val APK_URL =
+        "https://github.com/sofainerobot-cpu/noor-quran-app/releases/download/apk-latest/noor-quran.apk"
+    const val EXTRA_OPEN_UPDATE = "open_update"
     private const val VERSION_URL =
         "https://raw.githubusercontent.com/sofainerobot-cpu/noor-quran-app/main/version.json"
     private const val PREFS = "app_update"
@@ -67,7 +74,8 @@ object AppUpdateChecker {
             versionName = json.optString("versionName", code.toString()),
             channelUrl = json.optString("channel", CHANNEL_URL).ifBlank { CHANNEL_URL }
                 // Old version.json pointed at the bot, not the channel.
-                .replace("t.me/sofainerobot", "t.me/sofaineroboot")
+                .replace("t.me/sofainerobot", "t.me/sofaineroboot"),
+            apkUrl = json.optString("apk", APK_URL).ifBlank { APK_URL }
         )
     }.getOrNull()
 
@@ -100,8 +108,9 @@ object AppUpdateChecker {
                 NotificationChannel(NOTIF_CHANNEL, "تحديثات التطبيق", NotificationManager.IMPORTANCE_DEFAULT)
             )
         }
-        val openIntent = Intent(Intent.ACTION_VIEW, Uri.parse(update.channelUrl))
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val openIntent = Intent(context, com.example.MainActivity::class.java)
+            .putExtra(EXTRA_OPEN_UPDATE, true)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
         val pending = PendingIntent.getActivity(
             context, NOTIFICATION_ID, openIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
@@ -109,10 +118,10 @@ object AppUpdateChecker {
         val notification = NotificationCompat.Builder(context, NOTIF_CHANNEL)
             .setSmallIcon(com.example.R.mipmap.ic_launcher)
             .setContentTitle("تحديث جديد لنور القرآن 🌙")
-            .setContentText("النسخة ${update.versionName} واجدة — اضغط لتحميلها من قناة تيليغرام")
+            .setContentText("النسخة ${update.versionName} واجدة — اضغط باش تحدّث داخل التطبيق")
             .setStyle(
                 NotificationCompat.BigTextStyle()
-                    .bigText("النسخة ${update.versionName} من تطبيق نور القرآن واجدة. اضغط هنا باش تروح لقناة تيليغرام وتحملها.")
+                    .bigText("النسخة ${update.versionName} من تطبيق نور القرآن واجدة. اضغط هنا باش يتحمّل التحديث داخل التطبيق ويتثبت مباشرة.")
             )
             .setContentIntent(pending)
             .setAutoCancel(true)
@@ -136,6 +145,101 @@ object AppUpdateChecker {
                 pending
             )
         }
+    }
+
+
+    enum class InstallResult { STARTED, NEED_PERMISSION, FAILED }
+
+    /**
+     * Downloads the update APK from GitHub inside the app, reporting
+     * progress 0f..1f (null = unknown total). Returns the downloaded file.
+     */
+    suspend fun downloadApk(
+        context: Context,
+        update: AppUpdateInfo,
+        onProgress: (Float?) -> Unit
+    ): File = withContext(Dispatchers.IO) {
+        val dir = File(context.cacheDir, "updates").apply { mkdirs() }
+        val target = File(dir, "noor-quran-${update.versionCode}.apk")
+        if (target.exists() && target.length() > 1_000_000L) {
+            onProgress(1f); return@withContext target
+        }
+        val part = File(dir, target.name + ".part")
+        part.delete()
+        var conn: HttpURLConnection? = null
+        try {
+            conn = (URL(update.apkUrl).openConnection() as HttpURLConnection).apply {
+                instanceFollowRedirects = true
+                connectTimeout = 15_000
+                readTimeout = 30_000
+                setRequestProperty("User-Agent", "NoorQuran-Android")
+            }
+            if (conn.responseCode !in 200..299) error("HTTP ${conn.responseCode}")
+            val total = conn.contentLengthLong
+            var done = 0L
+            conn.inputStream.use { input ->
+                part.outputStream().use { out ->
+                    val buf = ByteArray(64 * 1024)
+                    while (true) {
+                        val n = input.read(buf)
+                        if (n <= 0) break
+                        out.write(buf, 0, n)
+                        done += n
+                        withContext(Dispatchers.Main) {
+                            onProgress(if (total > 0) (done.toFloat() / total).coerceIn(0f, 1f) else null)
+                        }
+                    }
+                }
+            }
+            if (part.length() < 1_000_000L) error("download too small")
+            // APK is a zip: verify magic before offering install.
+            part.inputStream().use { if (it.read() != 'P'.code || it.read() != 'K'.code) error("not an apk") }
+            if (target.exists()) target.delete()
+            if (!part.renameTo(target)) { part.copyTo(target, overwrite = true); part.delete() }
+            withContext(Dispatchers.Main) { onProgress(1f) }
+            target
+        } catch (e: Exception) {
+            part.delete()
+            throw e
+        } finally {
+            conn?.disconnect()
+        }
+    }
+
+    fun canInstall(context: Context): Boolean =
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.O ||
+            context.packageManager.canRequestPackageInstalls()
+
+    /** Opens system settings so the user allows installing from this app. */
+    fun requestInstallPermission(context: Context) {
+        runCatching {
+            context.startActivity(
+                Intent(
+                    Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                    Uri.parse("package:${context.packageName}")
+                ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
+        }
+    }
+
+    /** Triggers the system installer for the downloaded APK. */
+    fun installApk(context: Context, file: File): InstallResult {
+        if (!canInstall(context)) {
+            requestInstallPermission(context)
+            return InstallResult.NEED_PERMISSION
+        }
+        return runCatching {
+            val uri = FileProvider.getUriForFile(
+                context, context.packageName + ".fileprovider", file
+            )
+            context.startActivity(
+                Intent(Intent.ACTION_VIEW).apply {
+                    setDataAndType(uri, "application/vnd.android.package-archive")
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+            )
+            InstallResult.STARTED
+        }.getOrDefault(InstallResult.FAILED)
     }
 
     fun openChannel(context: Context, url: String = CHANNEL_URL) {

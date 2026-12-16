@@ -47,6 +47,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.audio.LocalButtonSoundEnabled
@@ -73,6 +74,9 @@ import com.example.update.AppUpdateInfo
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import kotlin.math.sqrt
 
 class MainActivity : ComponentActivity() {
@@ -487,25 +491,85 @@ fun QuranAppRoot(
                 )
 
                 availableUpdate?.let { update ->
+                    var downloading by remember(update.versionCode) { mutableStateOf(false) }
+                    var progress by remember(update.versionCode) { mutableStateOf<Float?>(null) }
+                    var downloadedFile by remember(update.versionCode) { mutableStateOf<java.io.File?>(null) }
+                    var updateError by remember(update.versionCode) { mutableStateOf(false) }
+                    var needPermission by remember(update.versionCode) { mutableStateOf(false) }
+                    val updateScope = rememberCoroutineScope()
                     AlertDialog(
-                        onDismissRequest = { availableUpdate = null },
+                        onDismissRequest = { if (!downloading) availableUpdate = null },
                         title = { Text(if (isArabicUi) "تحديث جديد 🌙" else "New update 🌙") },
                         text = {
-                            Text(
-                                if (isArabicUi)
-                                    "النسخة ${update.versionName} من نور القرآن واجدة. اضغط «تحديث الآن» باش تروح لقناة تيليغرام وتحملها."
-                                else
-                                    "Version ${update.versionName} of Noor Quran is available. Tap Update to get it from our Telegram channel."
-                            )
+                            Column {
+                                Text(
+                                    when {
+                                        needPermission -> if (isArabicUi)
+                                            "اسمح للتطبيق يثبّت التحديثات من الإعدادات، ومن بعد اضغط «تثبيت الآن»."
+                                        else "Allow this app to install updates in settings, then tap Install now."
+                                        updateError -> if (isArabicUi)
+                                            "ما قدرناش نحمّلو التحديث. تأكد من الكنكسيو وعاود."
+                                        else "Download failed. Check your connection and retry."
+                                        downloading -> if (isArabicUi)
+                                            "راه يتحمّل التحديث داخل التطبيق… ${progress?.let { (it * 100).toInt().toString() + "%" } ?: ""}"
+                                        else "Downloading the update inside the app… ${progress?.let { (it * 100).toInt().toString() + "%" } ?: ""}"
+                                        else -> if (isArabicUi)
+                                            "النسخة ${update.versionName} من نور القرآن واجدة. اضغط «تحديث الآن» يتحمّل هنا قدامك ويتثبت مباشرة."
+                                        else "Version ${update.versionName} of Noor Quran is available. Tap Update to download it here and install directly."
+                                    }
+                                )
+                                if (downloading) {
+                                    val pr = progress
+                                    if (pr != null) LinearProgressIndicator(
+                                        progress = { pr },
+                                        modifier = Modifier.fillMaxWidth().padding(top = 12.dp)
+                                    ) else LinearProgressIndicator(
+                                        modifier = Modifier.fillMaxWidth().padding(top = 12.dp)
+                                    )
+                                }
+                            }
                         },
                         confirmButton = {
-                            TextButton(onClick = {
-                                AppUpdateChecker.openChannel(context, update.channelUrl)
-                                availableUpdate = null
-                            }) { Text(if (isArabicUi) "تحديث الآن" else "Update now") }
+                            TextButton(
+                                enabled = !downloading,
+                                onClick = {
+                                    val ready = downloadedFile
+                                    if (ready != null) {
+                                        when (AppUpdateChecker.installApk(context, ready)) {
+                                            AppUpdateChecker.InstallResult.NEED_PERMISSION -> needPermission = true
+                                            AppUpdateChecker.InstallResult.STARTED -> { needPermission = false; availableUpdate = null }
+                                            AppUpdateChecker.InstallResult.FAILED -> updateError = true
+                                        }
+                                    } else {
+                                        downloading = true; updateError = false; progress = null
+                                        updateScope.launch {
+                                            runCatching {
+                                                AppUpdateChecker.downloadApk(context, update) { progress = it }
+                                            }.onSuccess { file ->
+                                                downloadedFile = file; downloading = false
+                                                when (AppUpdateChecker.installApk(context, file)) {
+                                                    AppUpdateChecker.InstallResult.NEED_PERMISSION -> needPermission = true
+                                                    AppUpdateChecker.InstallResult.STARTED -> availableUpdate = null
+                                                    AppUpdateChecker.InstallResult.FAILED -> updateError = true
+                                                }
+                                            }.onFailure {
+                                                downloading = false; updateError = true
+                                            }
+                                        }
+                                    }
+                                }
+                            ) {
+                                Text(
+                                    when {
+                                        downloadedFile != null -> if (isArabicUi) "تثبيت الآن" else "Install now"
+                                        updateError -> if (isArabicUi) "عاود التحميل" else "Retry"
+                                        else -> if (isArabicUi) "تحديث الآن" else "Update now"
+                                    }
+                                )
+                            }
                         },
                         dismissButton = {
-                            TextButton(onClick = { availableUpdate = null }) {
+                            if (!downloading) TextButton(onClick = { availableUpdate = null }) {
                                 Text(if (isArabicUi) "لاحقًا" else "Later")
                             }
                         }
