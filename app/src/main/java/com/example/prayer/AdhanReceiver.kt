@@ -14,6 +14,10 @@ import com.example.R
 
 class AdhanReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action == ACTION_COUNTDOWN_REFRESH) {
+            PrayerAlarmStore.refreshCountdown(context)
+            return
+        }
         val prayerNameAr = intent.getStringExtra(EXTRA_PRAYER_AR) ?: "الصلاة"
         val prayerNameEn = intent.getStringExtra(EXTRA_PRAYER_EN) ?: "Prayer"
         val prayerTime = intent.getStringExtra(EXTRA_PRAYER_TIME) ?: ""
@@ -38,6 +42,9 @@ class AdhanReceiver : BroadcastReceiver() {
 
         // Re-arm this prayer for tomorrow (exact one-shot alarms).
         AdhanScheduler.rescheduleTomorrow(context, intent)
+        // Move the persistent countdown to the following prayer now,
+        // instead of letting it run negative.
+        PrayerAlarmStore.refreshCountdown(context)
 
         if (soundEnabled) {
             // Full selected adhan voice via foreground playback service;
@@ -62,6 +69,7 @@ class AdhanReceiver : BroadcastReceiver() {
 
     companion object {
         const val CHANNEL_ID = "adhan_prayer_channel_v2"
+        const val ACTION_COUNTDOWN_REFRESH = "com.example.prayer.COUNTDOWN_REFRESH"
         const val EXTRA_PRAYER_AR = "prayer_ar"
         const val EXTRA_PRAYER_EN = "prayer_en"
         const val EXTRA_PRAYER_TIME = "prayer_time"

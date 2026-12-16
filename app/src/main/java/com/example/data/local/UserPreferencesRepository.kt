@@ -372,10 +372,15 @@ class UserPreferencesRepository(private val context: Context) {
 
     suspend fun setAdhanNotificationsEnabled(enabled: Boolean) {
         context.dataStore.edit { it[Keys.ADHAN_NOTIFICATIONS] = enabled }
+        // Mirror for broadcast receivers (boot / prayer firing).
+        context.getSharedPreferences("adhan_prefs", Context.MODE_PRIVATE)
+            .edit().putBoolean("adhan_notifications_enabled", enabled).apply()
     }
 
     suspend fun setCountdownNotificationEnabled(enabled: Boolean) {
         context.dataStore.edit { it[Keys.COUNTDOWN_NOTIFICATION] = enabled }
+        context.getSharedPreferences("adhan_prefs", Context.MODE_PRIVATE)
+            .edit().putBoolean("countdown_notification_enabled", enabled).apply()
     }
 
     // --- Tasbih ---

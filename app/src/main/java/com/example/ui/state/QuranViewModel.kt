@@ -890,9 +890,23 @@ class QuranViewModel(application: Application) : AndroidViewModel(application) {
         _prayerState.update { it.copy(isLoading = false, prayerTimes = resolved) }
         updateNextPrayerCountdown()
 
-        if (settings.value.adhanNotificationsEnabled) {
+        // Persist for receivers, then (re)arm everything from stored
+        // state so alarms/countdown survive process death and reboot.
+        com.example.prayer.PrayerAlarmStore.saveTimes(getApplication(), resolved)
+        // Read persisted settings directly: settings.value may still be
+        // the initial (all-off) value while DataStore loads, which used
+        // to silently skip scheduling the adhan on app start.
+        val persisted = prefs.settingsFlow.first()
+        com.example.prayer.PrayerAlarmStore.saveToggles(
+            getApplication(),
+            persisted.adhanNotificationsEnabled,
+            persisted.countdownNotificationEnabled,
+            persisted.appLanguage == AppLanguage.ARABIC
+        )
+        if (persisted.adhanNotificationsEnabled) {
             AdhanScheduler.scheduleDailyAdhanAlerts(getApplication(), resolved)
         }
+        com.example.prayer.PrayerAlarmStore.refreshCountdown(getApplication())
     }
 
     private var lastCountdownNotifKey = ""
@@ -913,8 +927,12 @@ class QuranViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             prefs.setAdhanNotificationsEnabled(enabled)
             if (enabled) {
-                _prayerState.value.prayerTimes?.let {
-                    AdhanScheduler.scheduleDailyAdhanAlerts(getApplication(), it)
+                val pt = _prayerState.value.prayerTimes
+                if (pt != null) {
+                    AdhanScheduler.scheduleDailyAdhanAlerts(getApplication(), pt)
+                } else {
+                    // Times not loaded yet: arm from last stored times.
+                    com.example.prayer.PrayerAlarmStore.restoreAll(getApplication())
                 }
             } else {
                 AdhanScheduler.cancelAllAdhanAlerts(getApplication())

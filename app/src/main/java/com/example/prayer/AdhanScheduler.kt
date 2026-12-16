@@ -7,12 +7,14 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import java.util.Calendar
+import com.example.MainActivity
 
 object AdhanScheduler {
 
     private data class PrayerSlot(val id: Int, val ar: String, val en: String, val hhmm: String)
 
     fun scheduleDailyAdhanAlerts(context: Context, result: PrayerTimesResult) {
+        PrayerAlarmStore.saveTimes(context, result)
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         AdhanReceiver.ensureChannel(manager)
 
@@ -70,7 +72,7 @@ object AdhanScheduler {
         )
     }
 
-    private fun arm(context: Context, id: Int, ar: String, en: String, time: String, atMillis: Long) {
+    fun arm(context: Context, id: Int, ar: String, en: String, time: String, atMillis: Long) {
         val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         val intent = Intent(context, AdhanReceiver::class.java).apply {
             putExtra(AdhanReceiver.EXTRA_PRAYER_AR, ar)
@@ -84,20 +86,81 @@ object AdhanScheduler {
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        // Exact alarms also grant the foreground-service start exemption
-        // Android 12+ requires for playing the adhan from the background.
+        // setAlarmClock is the strongest scheduling class Android offers:
+        // never deferred by Doze or OEM battery savers (Tecno/HiOS killed
+        // the plain exact alarms), shows in the system alarm UI, and
+        // grants the foreground-service start exemption Android 12+
+        // requires for playing the adhan from the background.
+        val showPending = PendingIntent.getActivity(
+            context,
+            id + 900,
+            Intent(context, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        runCatching {
+            alarmManager.setAlarmClock(AlarmManager.AlarmClockInfo(atMillis, showPending), pending)
+        }.onFailure {
+            val canExact = Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
+                alarmManager.canScheduleExactAlarms()
+            runCatching {
+                if (canExact) {
+                    alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, atMillis, pending)
+                } else {
+                    alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, atMillis, pending)
+                }
+            }.onFailure {
+                runCatching {
+                    alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, atMillis, pending)
+                }
+            }
+        }
+    }
+
+    /**
+     * Rollover alarm for the persistent countdown: fires just after the
+     * target prayer so the notification switches to the following prayer
+     * even when the app process is dead. Without it the system
+     * chronometer kept counting past zero (-01:07, -02:00, ...).
+     */
+    fun scheduleCountdownRefresh(context: Context, targetEpochMs: Long) {
+        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val intent = Intent(context, AdhanReceiver::class.java).apply {
+            action = AdhanReceiver.ACTION_COUNTDOWN_REFRESH
+        }
+        val pending = PendingIntent.getBroadcast(
+            context,
+            206,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val at = targetEpochMs + 1_500L
         val canExact = Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
             alarmManager.canScheduleExactAlarms()
         runCatching {
             if (canExact) {
-                alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, atMillis, pending)
+                alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pending)
             } else {
-                alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, atMillis, pending)
+                alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pending)
             }
         }.onFailure {
-            runCatching {
-                alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, atMillis, pending)
-            }
+            runCatching { alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pending) }
+        }
+    }
+
+    fun cancelCountdownRefresh(context: Context) {
+        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val intent = Intent(context, AdhanReceiver::class.java).apply {
+            action = AdhanReceiver.ACTION_COUNTDOWN_REFRESH
+        }
+        val pending = PendingIntent.getBroadcast(
+            context, 206, intent,
+            PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
+        )
+        if (pending != null) {
+            alarmManager.cancel(pending)
+            pending.cancel()
         }
     }
 

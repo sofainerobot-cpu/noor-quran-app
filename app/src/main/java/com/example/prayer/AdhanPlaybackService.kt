@@ -25,6 +25,8 @@ import com.example.R
 class AdhanPlaybackService : Service() {
 
     private var player: MediaPlayer? = null
+    private val handler = android.os.Handler(android.os.Looper.getMainLooper())
+    private var prepareTimeout: Runnable? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -106,7 +108,10 @@ class AdhanPlaybackService : Service() {
             )
             mp.setWakeMode(applicationContext, PowerManager.PARTIAL_WAKE_LOCK)
             mp.setDataSource(source)
-            mp.setOnPreparedListener { it.start() }
+            mp.setOnPreparedListener {
+                prepareTimeout?.let { r -> handler.removeCallbacks(r) }
+                it.start()
+            }
             mp.setOnCompletionListener {
                 stopPlayback()
                 stopSelf()
@@ -115,6 +120,11 @@ class AdhanPlaybackService : Service() {
                 playFallbackTone()
                 true
             }
+            // Streaming on a weak connection can hang in prepare forever
+            // with no sound at all: fall back to the bundled recording.
+            val timeout = Runnable { playFallbackTone() }
+            prepareTimeout = timeout
+            handler.postDelayed(timeout, 8_000L)
             mp.prepareAsync()
         }.onFailure { playFallbackTone() }
     }
@@ -122,7 +132,18 @@ class AdhanPlaybackService : Service() {
     private fun playFallbackTone() {
         runCatching {
             stopPlayback()
-            val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+            // Bundled adhan preview first (real adhan, works offline);
+            // system tone only if even that fails.
+            val bundled = runCatching {
+                val voice = AdhanVoices.byId(
+                    getSharedPreferences("adhan_prefs", Context.MODE_PRIVATE)
+                        .getString("adhan_voice_id", null)
+                )
+                val resName = "adhan_preview_" + voice.id
+                val resId = resources.getIdentifier(resName, "raw", packageName)
+                if (resId != 0) android.net.Uri.parse("android.resource://$packageName/$resId") else null
+            }.getOrNull()
+            val uri = bundled ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
             val mp = MediaPlayer()
             player = mp
             mp.setAudioAttributes(
@@ -144,6 +165,8 @@ class AdhanPlaybackService : Service() {
     }
 
     private fun stopPlayback() {
+        prepareTimeout?.let { handler.removeCallbacks(it) }
+        prepareTimeout = null
         runCatching { player?.stop() }
         runCatching { player?.release() }
         player = null

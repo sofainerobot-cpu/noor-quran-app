@@ -28,6 +28,13 @@ object PrayerCountdownNotification {
     private const val NEAR_PRAYER_MS = 30 * 60 * 1000L
 
     fun show(context: Context, prayerNameAr: String, prayerNameEn: String, targetEpochMs: Long, isArabicUi: Boolean) {
+        // Never post a target in the past: the chronometer would count
+        // into negative time. Recompute the real next prayer instead.
+        if (targetEpochMs <= System.currentTimeMillis()) {
+            PrayerAlarmStore.refreshCountdown(context)
+            return
+        }
+        AdhanScheduler.scheduleCountdownRefresh(context, targetEpochMs)
         runCatching {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 val granted = ContextCompat.checkSelfPermission(
@@ -110,6 +117,7 @@ object PrayerCountdownNotification {
     }
 
     fun cancel(context: Context) {
+        AdhanScheduler.cancelCountdownRefresh(context)
         runCatching {
             val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
             manager.cancel(NOTIFICATION_ID)
