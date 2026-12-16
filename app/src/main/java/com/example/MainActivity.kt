@@ -40,6 +40,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
@@ -290,9 +294,23 @@ fun QuranAppRoot(
                                 .padding(innerPadding)
                                 .clipToBounds()
                         ) {
-                            when (selectedTab) {
-                                MainTab.HOME -> HomeScreen(
-                                    scrollToTopBus = scrollToTopBus,
+                            // Mushaf (HOME) stays composed while hidden so tapping its
+                            // bottom-nav button returns instantly instead of rebuilding
+                            // the whole index screen. Other tabs behave as before.
+                            val homeVisible = selectedTab == MainTab.HOME
+                            HomeScreen(
+                                    scrollToTopBus = if (homeVisible) scrollToTopBus else null,
+                                    modifier = if (homeVisible) Modifier else Modifier
+                                        .drawWithContent { }
+                                        .clearAndSetSemantics { }
+                                        .pointerInput(Unit) {
+                                            awaitPointerEventScope {
+                                                while (true) {
+                                                    awaitPointerEvent(PointerEventPass.Initial)
+                                                        .changes.forEach { it.consume() }
+                                                }
+                                            }
+                                        },
                                     settings = settings,
                                     strings = strings,
                                     isArabicUi = isArabicUi,
@@ -323,8 +341,9 @@ fun QuranAppRoot(
                                     onListenSurah = { surahNum -> viewModel.playFromAyah(surahNum, 1) },
                                     onLogTaraweeh = { rakahs -> viewModel.logTaraweehRakahs(rakahs) },
                                     onTriggerRandomAyah = { viewModel.showRandomAyah() }
-                                )
-
+                            )
+                            when (selectedTab) {
+                                MainTab.HOME -> Unit
                                 MainTab.STUDY -> StudyHubScreen(
                                     scrollToTopBus = scrollToTopBus,
                                     settings = settings,

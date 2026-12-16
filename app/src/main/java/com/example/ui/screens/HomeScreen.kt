@@ -147,18 +147,21 @@ fun HomeScreen(
 
     val jumpTarget = remember(searchQuery) { QuranCatalog.parseJumpToAyah(searchQuery) }
 
-    val surahIndex = remember {
-        QuranCatalog.surahs.map {
+    // Built only once the user actually searches: indexing on every entry
+    // delayed the mushaf tab opening.
+    val surahIndex = remember(searchQuery.isNotEmpty()) {
+        if (searchQuery.isEmpty()) emptyList()
+        else QuranCatalog.surahs.map {
             com.example.model.SearchNormalize.indexText(it.nameArabic, it.nameEnglish, it.meaningEnglish)
         }
     }
-    val filteredSurahs = remember(searchQuery) {
+    val filteredSurahs = remember(searchQuery, surahIndex) {
         val q = searchQuery.trim()
         if (q.isEmpty()) {
             QuranCatalog.surahs
         } else {
             QuranCatalog.surahs.filterIndexed { i, s ->
-                com.example.model.SearchNormalize.matchesNormalized(q, surahIndex[i]) ||
+                (surahIndex.getOrNull(i)?.let { com.example.model.SearchNormalize.matchesNormalized(q, it) } ?: false) ||
                     s.number.toString() == q
             }
         }
