@@ -3,6 +3,8 @@ package com.example.ui.screens
 import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
@@ -107,6 +109,9 @@ import com.example.ui.components.PremiumButtonStyle
 import com.example.ui.components.RubElHizbBadge
 import com.example.ui.components.ShimmerListSkeleton
 import com.example.ui.components.SurahOrnamentalBanner
+import com.example.ui.components.NoorArchShape
+import com.example.ui.components.NoorChip
+import com.example.ui.components.NoorPalette
 import com.example.ui.state.AppStrings
 import com.example.ui.state.ReaderScreenState
 import com.example.ui.state.SurahLoadState
@@ -287,22 +292,7 @@ fun ReaderScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    FilterChip(
-                        selected = readerState.hifzModeActive,
-                        onClick = onToggleHifzMode,
-                        leadingIcon = {
-                            Icon(Icons.Filled.Psychology, contentDescription = null, modifier = Modifier.size(16.dp))
-                        },
-                        label = {
-                            Text(
-                                text = strings.hifzModeToggle,
-                                style = MaterialTheme.typography.labelSmall,
-                                maxLines = 1,
-                                softWrap = false
-                            )
-                        },
-                        modifier = Modifier.testTag("reader_hifz_toggle")
-                    )
+                    NoorChip(strings.hifzModeToggle, readerState.hifzModeActive, onToggleHifzMode, Modifier.testTag("reader_hifz_toggle"), Icons.Filled.Psychology)
 
                     val nextMode = when (settings.readingMode) {
                         ReadingMode.VERSE_BY_VERSE -> ReadingMode.TAJWEED_MUSHAF
@@ -316,27 +306,12 @@ fun ReaderScreen(
                         ReadingMode.MUSHAF_FLOW -> strings.mushafMode
                         ReadingMode.TRANSLATION_ONLY -> strings.translationOnlyMode
                     }
-                    AssistChip(
-                        onClick = { onCycleReadingMode(nextMode) },
-                        label = {
-                            Text(
-                                text = modeLabel,
-                                style = MaterialTheme.typography.labelSmall,
-                                maxLines = 1,
-                                softWrap = false
-                            )
-                        },
-                        leadingIcon = {
-                            Icon(
-                                imageVector = Icons.Outlined.AutoStories,
-                                contentDescription = null,
-                                modifier = Modifier.size(15.dp)
-                            )
-                        },
-                        modifier = Modifier.testTag("reader_mode_toggle")
-                    )
+                    NoorChip(modeLabel, true, { onCycleReadingMode(nextMode) }, Modifier.testTag("reader_mode_toggle"), Icons.Outlined.AutoStories)
                 }
-                HorizontalDivider(color = MaterialTheme.colorScheme.secondary.copy(alpha = 0.16f))
+                val readProgress = if (surah.ayahCount > 0) (listState.firstVisibleItemIndex.toFloat() / surah.ayahCount).coerceIn(0f, 1f) else 0f
+                Box(Modifier.fillMaxWidth().height(3.dp).background(MaterialTheme.colorScheme.surfaceVariant)) {
+                    Box(Modifier.fillMaxWidth(readProgress).height(3.dp).background(NoorPalette.ChampagneDeep))
+                }
             }
         },
         bottomBar = {
@@ -618,7 +593,7 @@ private fun AyahVerseCard(
     val border = if (isHighlighted) {
         BorderStroke(1.8.dp, MaterialTheme.colorScheme.primary)
     } else {
-        BorderStroke(0.85.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.28f))
+        BorderStroke(0.85.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.18f))
     }
 
     val onSurface = MaterialTheme.colorScheme.onSurface
@@ -630,7 +605,7 @@ private fun AyahVerseCard(
         modifier = Modifier
             .fillMaxWidth()
             .testTag("ayah_card_${ayah.surahNumber}_${ayah.numberInSurah}"),
-        shape = RoundedCornerShape(20.dp),
+        shape = NoorArchShape,
         border = border,
         colors = CardDefaults.cardColors(
             containerColor = if (isHighlighted) {
@@ -1088,14 +1063,14 @@ private fun MushafPageCard(
     }
 
     Card(
-        shape = RoundedCornerShape(if (isIndoPak) 14.dp else 22.dp),
+        shape = NoorArchShape,
         border = BorderStroke(
             if (isIndoPak) 2.dp else 1.2.dp,
             MaterialTheme.colorScheme.secondary.copy(alpha = if (isIndoPak) 0.65f else 0.45f)
         ),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
     ) {
-        Column(modifier = Modifier.padding(20.dp)) {
+        Column(modifier = Modifier.padding(10.dp).border(0.8.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.35f), NoorArchShape).padding(16.dp)) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
