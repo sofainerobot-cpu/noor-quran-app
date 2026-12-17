@@ -103,6 +103,19 @@ import com.example.ui.state.ExploreUiState
 import com.example.ui.state.LibraryUiState
 import com.example.ui.theme.AmiriFontFamily
 import com.example.ui.theme.CairoFontFamily
+import com.example.ui.components.NoorChip
+import com.example.ui.components.NoorDivider
+import com.example.ui.components.NoorEmptyState
+import com.example.ui.components.NoorHero
+import com.example.ui.components.NoorListRow
+import com.example.ui.components.NoorPalette
+import com.example.ui.components.NoorProgressRing
+import com.example.ui.components.NoorScreenHeader
+import com.example.ui.components.NoorSectionTitle
+import com.example.model.AdhkarData
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.History
+import androidx.compose.foundation.background
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -128,6 +141,8 @@ fun LibraryScreen(
     onDownloadSurahAudio: (reciterId: String, surahNumber: Int) -> Unit,
     onDeleteSurahAudio: (reciterId: String, surahNumber: Int) -> Unit,
     onReciterSelected: (String) -> Unit,
+    onClearSearchHistory: () -> Unit = {},
+    onToggleFavoriteDhikr: (String) -> Unit = {},
     scrollToTopBus: com.example.ui.components.ScrollToTopBus? = null,
     modifier: Modifier = Modifier
 ) {
@@ -165,10 +180,21 @@ fun LibraryScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             item {
+                NoorScreenHeader(if (isArabicUi) "المكتبة" else "Library",
+                    if (isArabicUi) "بحثك ومحفوظاتك وتحميلاتك في مكان واحد" else "Search, saved verses and downloads in one place", isArabicUi)
+            }
+            item {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    NoorChip(strings.searchQuranTitle, selectedSubTab == 0, { selectedSubTab = 0 }, Modifier.weight(1f).testTag("library_tab_search"), Icons.Filled.Search)
+                    NoorChip(strings.bookmarksTitle, selectedSubTab == 1, { selectedSubTab = 1 }, Modifier.weight(1f).testTag("library_tab_bookmarks"), Icons.Filled.Bookmark)
+                    NoorChip(if (isArabicUi) "التحميلات" else "Downloads", selectedSubTab == 2, { selectedSubTab = 2 }, Modifier.weight(1f).testTag("library_tab_downloads"), Icons.Filled.Download)
+                }
+            }
+            item {
                 PrimaryTabRow(
                     selectedTabIndex = selectedSubTab,
                     containerColor = Color.Transparent,
-                    modifier = Modifier.clipToBounds()
+                    modifier = Modifier.height(0.dp).clipToBounds()
                 ) {
                     Tab(
                         selected = selectedSubTab == 0,
@@ -256,10 +282,12 @@ fun LibraryScreen(
                                 singleLine = true,
                                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                                 keyboardActions = KeyboardActions(onSearch = { onSearchSubmit() }),
-                                shape = RoundedCornerShape(16.dp),
+                                shape = RoundedCornerShape(999.dp),
                                 colors = OutlinedTextFieldDefaults.colors(
-                                    focusedContainerColor = MaterialTheme.colorScheme.surface,
-                                    unfocusedContainerColor = MaterialTheme.colorScheme.surface
+                                    focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                                    focusedBorderColor = MaterialTheme.colorScheme.secondary,
+                                    unfocusedBorderColor = Color.Transparent
                                 )
                             )
 
@@ -303,6 +331,19 @@ fun LibraryScreen(
                                 }
                             }
 
+                            if (settings.searchHistory.isNotEmpty() && exploreState.query.isEmpty()) {
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                    NoorSectionTitle(if (isArabicUi) "عمليات بحث سابقة" else "Recent searches")
+                                    Text(if (isArabicUi) "مسح" else "Clear", color = MaterialTheme.colorScheme.error,
+                                        style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.clickable { onClearSearchHistory() }.padding(8.dp))
+                                }
+                                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    settings.searchHistory.forEach { q ->
+                                        NoorChip(q, false, { onQueryChange(q); onSearchSubmit() }, icon = Icons.Filled.History)
+                                    }
+                                }
+                            }
                             // Quick Ayah shortcuts
                             FlowRow(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -316,10 +357,7 @@ fun LibraryScreen(
                                     Triple(67, 1, if (isArabicUi) "سورة الملك ٦٧:١" else "Al-Mulk 67:1")
                                 )
                                 shortcuts.forEach { (s, a, label) ->
-                                    AssistChip(
-                                        onClick = { onOpenVerse(s, a) },
-                                        label = { Text(label) }
-                                    )
+NoorChip(label, false, { onOpenVerse(s, a) })
                                 }
                             }
                         }
@@ -378,10 +416,7 @@ fun LibraryScreen(
                     } else {
                         // Thematic Quran Verses directory when idle
                         item {
-                            PremiumSectionHeader(
-                                title = if (isArabicUi) "آيات مختارة حسب الموضوع" else "Curated Quran Topics",
-                                isArabicUi = isArabicUi
-                            )
+NoorSectionTitle(if (isArabicUi) "آيات مختارة حسب الموضوع" else "Curated Quran Topics")
                         }
                         items(ThematicCatalog.topics, key = { it.id }) { topic ->
                             Card(
@@ -435,6 +470,36 @@ fun LibraryScreen(
                 }
 
                 1 -> {
+                    if (settings.recentSurahs.isNotEmpty()) {
+                        item {
+                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                NoorSectionTitle(if (isArabicUi) "تابعت مؤخراً" else "Recently read")
+                                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    settings.recentSurahs.forEach { num ->
+                                        val meta = QuranCatalog.getSurah(num)
+                                        NoorChip(if (isArabicUi) meta.nameArabic else meta.nameEnglish, false, { onOpenVerse(num, 1) }, icon = Icons.Filled.History)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    val favoriteAdhkar = AdhkarData.items.filter { it.id in settings.favoriteAdhkarIds }
+                    if (favoriteAdhkar.isNotEmpty()) {
+                        item { NoorSectionTitle(if (isArabicUi) "أذكارك المفضلة" else "Favorite adhkar") }
+                        items(favoriteAdhkar, key = { "fav_" + it.id }) { dhikr ->
+                            NoorListRow(
+                                title = dhikr.textArabic.take(60),
+                                subtitle = if (isArabicUi) dhikr.category.titleAr else dhikr.category.titleEn,
+                                icon = Icons.Filled.Favorite,
+                                trailing = {
+                                    IconButton(onClick = { onToggleFavoriteDhikr(dhikr.id) }, modifier = Modifier.size(48.dp)) {
+                                        Icon(Icons.Filled.DeleteOutline, "Remove", tint = MaterialTheme.colorScheme.error)
+                                    }
+                                }
+                            )
+                        }
+                    }
+                    item { NoorSectionTitle(strings.bookmarksTitle, if (isArabicUi) "${bookmarks.size} آية محفوظة" else "${bookmarks.size} saved verses") }
                     if (bookmarks.isEmpty()) {
                         item {
                             Card(
@@ -570,20 +635,8 @@ fun LibraryScreen(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            FilterChip(
-                                selected = downloadsMode == 0,
-                                onClick = { downloadsMode = 0 },
-                                label = { Text(strings.offlineAudioTitle) },
-                                leadingIcon = { Icon(Icons.Filled.Headphones, contentDescription = null, modifier = Modifier.size(16.dp)) },
-                                modifier = Modifier.testTag("downloads_audio_chip")
-                            )
-                            FilterChip(
-                                selected = downloadsMode == 1,
-                                onClick = { downloadsMode = 1 },
-                                label = { Text(strings.offlineTextTitle) },
-                                leadingIcon = { Icon(Icons.Filled.CloudDownload, contentDescription = null, modifier = Modifier.size(16.dp)) },
-                                modifier = Modifier.testTag("downloads_text_chip")
-                            )
+                            NoorChip(strings.offlineAudioTitle, downloadsMode == 0, { downloadsMode = 0 }, Modifier.weight(1f).testTag("downloads_audio_chip"), Icons.Filled.Headphones)
+                            NoorChip(strings.offlineTextTitle, downloadsMode == 1, { downloadsMode = 1 }, Modifier.weight(1f).testTag("downloads_text_chip"), Icons.Filled.CloudDownload)
                         }
                     }
 
@@ -611,6 +664,20 @@ fun LibraryScreen(
                                         .padding(16.dp),
                                     verticalArrangement = Arrangement.spacedBy(10.dp)
                                 ) {
+                                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                        NoorProgressRing(
+                                            if (downloadedAudio.isEmpty()) 0f else (downloadedAudio.size / 114f).coerceIn(0f, 1f),
+                                            Modifier.size(72.dp)) {
+                                            Text("${downloadedAudio.size}", fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.primary)
+                                        }
+                                        Spacer(Modifier.width(14.dp))
+                                        Column(Modifier.weight(1f)) {
+                                            Text(if (isArabicUi) "مكتبتك دون اتصال" else "Your offline library", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold)
+                                            Text(if (isArabicUi) "${downloadedAudio.size} سورة صوتية • ${downloadedSurahs.size} سورة نصية"
+                                                 else "${downloadedAudio.size} audio surahs • ${downloadedSurahs.size} text surahs",
+                                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        }
+                                    }
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
                                         horizontalArrangement = Arrangement.SpaceBetween,

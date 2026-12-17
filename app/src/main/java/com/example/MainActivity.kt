@@ -468,7 +468,9 @@ fun QuranAppRoot(
                                     onDeleteSurahAudio = { reciterId, surahNum ->
                                         viewModel.deleteSurahAudio(reciterId, surahNum)
                                     },
-                                    onReciterSelected = { viewModel.setReciter(it) }
+                                    onReciterSelected = { viewModel.setReciter(it) },
+                                    onClearSearchHistory = { viewModel.clearSearchHistory() },
+                                    onToggleFavoriteDhikr = { viewModel.toggleFavoriteDhikr(it) }
                                 )
                             }
                         }
