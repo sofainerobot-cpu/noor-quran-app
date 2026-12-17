@@ -79,23 +79,17 @@ fun HomePrayerDashboard(
         "${strings.prayerTitle}. ${strings.nextPrayerLabel}: $nextName"
     }
 
-    ElevatedCard(
+    NoorHero(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = NoorMinTouchTarget)
             .clickable(onClick = onOpenPrayerTab)
             .semantics { contentDescription = cardDescription }
             .testTag("home_prayer_dashboard"),
-        shape = RoundedCornerShape(NoorRadius.large),
-        colors = CardDefaults.elevatedCardColors(
-            containerColor = MaterialTheme.colorScheme.surface
-        ),
-        elevation = CardDefaults.elevatedCardElevation(defaultElevation = 4.dp)
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(22.dp)
     ) {
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(NoorSpacing.lg),
+            modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(NoorSpacing.sm)
         ) {
             // Location + dates
@@ -111,7 +105,7 @@ fun HomePrayerDashboard(
                     Icon(
                         imageVector = Icons.Filled.LocationOn,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.secondary,
+                        tint = NoorPalette.Champagne,
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(modifier = Modifier.size(NoorSpacing.xs))
@@ -119,7 +113,7 @@ fun HomePrayerDashboard(
                         text = prayerTimes?.cityLabel ?: strings.prayerTitle,
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary,
+                        color = androidx.compose.ui.graphics.Color.White,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -131,7 +125,7 @@ fun HomePrayerDashboard(
                             text = hijri,
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.secondary,
+                            color = NoorPalette.Champagne,
                             maxLines = 1
                         )
                     }
@@ -152,7 +146,7 @@ fun HomePrayerDashboard(
                         "Loading prayer times… Tap to open Prayer Times"
                     },
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.8f)
                 )
             } else {
                 // Next prayer + large countdown
@@ -165,13 +159,13 @@ fun HomePrayerDashboard(
                         Text(
                             text = strings.nextPrayerLabel,
                             style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = NoorPalette.Champagne
                         )
                         Text(
                             text = nextName,
                             style = MaterialTheme.typography.headlineSmall,
                             fontWeight = FontWeight.ExtraBold,
-                            color = MaterialTheme.colorScheme.onSurface,
+                            color = androidx.compose.ui.graphics.Color.White,
                             maxLines = 1
                         )
                     }
@@ -185,11 +179,11 @@ fun HomePrayerDashboard(
                             style = TextStyle(
                                 fontFamily = CairoFontFamily,
                                 fontWeight = FontWeight.ExtraBold,
-                                fontSize = 34.sp,
-                                lineHeight = 40.sp,
+                                fontSize = 44.sp,
+                                lineHeight = 50.sp,
                                 fontFeatureSettings = "tnum"
                             ),
-                            color = MaterialTheme.colorScheme.secondary,
+                            color = NoorPalette.Champagne,
                             maxLines = 1
                         )
                     }
@@ -213,13 +207,9 @@ fun HomePrayerDashboard(
                         val isNext = en == nextPrayerNameEn
                         Surface(
                             shape = RoundedCornerShape(NoorRadius.small),
-                            color = if (isNext) {
-                                MaterialTheme.colorScheme.primaryContainer
-                            } else {
-                                MaterialTheme.colorScheme.surfaceVariant
-                            },
+                            color = if (isNext) NoorPalette.Champagne else androidx.compose.ui.graphics.Color.White.copy(alpha = 0.10f),
                             border = if (isNext) {
-                                BorderStroke(1.dp, MaterialTheme.colorScheme.secondary)
+                                BorderStroke(1.dp, NoorPalette.Champagne)
                             } else {
                                 null
                             },
@@ -243,9 +233,9 @@ fun HomePrayerDashboard(
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = if (isNext) FontWeight.ExtraBold else FontWeight.SemiBold,
                                     color = if (isNext) {
-                                        MaterialTheme.colorScheme.onPrimaryContainer
+                                        NoorPalette.DeepEmerald
                                     } else {
-                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                        androidx.compose.ui.graphics.Color.White.copy(alpha = 0.78f)
                                     },
                                     maxLines = 1,
                                     textAlign = TextAlign.Center
@@ -257,9 +247,9 @@ fun HomePrayerDashboard(
                                     ),
                                     fontWeight = FontWeight.Bold,
                                     color = if (isNext) {
-                                        MaterialTheme.colorScheme.primary
+                                        NoorPalette.DeepEmerald
                                     } else {
-                                        MaterialTheme.colorScheme.onSurface
+                                        androidx.compose.ui.graphics.Color.White
                                     },
                                     maxLines = 1,
                                     textAlign = TextAlign.Center
@@ -282,11 +272,11 @@ private fun CountdownText(countdownTextFlow: StateFlow<String>) {
         style = TextStyle(
             fontFamily = CairoFontFamily,
             fontWeight = FontWeight.ExtraBold,
-            fontSize = 34.sp,
-            lineHeight = 40.sp,
+            fontSize = 44.sp,
+            lineHeight = 50.sp,
             fontFeatureSettings = "tnum"
         ),
-        color = MaterialTheme.colorScheme.secondary,
+        color = NoorPalette.Champagne,
         maxLines = 1,
         modifier = Modifier.testTag("home_prayer_countdown")
     )

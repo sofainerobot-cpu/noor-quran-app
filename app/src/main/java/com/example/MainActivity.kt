@@ -370,7 +370,10 @@ fun QuranAppRoot(
                                     onOpenSpiritualTab = { viewModel.selectTab(MainTab.SPIRITUAL) },
                                     onListenSurah = { surahNum -> viewModel.playFromAyah(surahNum, 1) },
                                     onLogTaraweeh = { rakahs -> viewModel.logTaraweehRakahs(rakahs) },
-                                    onTriggerRandomAyah = { viewModel.showRandomAyah() }
+                                    onTriggerRandomAyah = { viewModel.showRandomAyah() },
+                                    onTogglePrayerDone = { viewModel.togglePrayerDone(it) },
+                                    onOpenStudyTab = { viewModel.selectTab(MainTab.STUDY) },
+                                    onOpenLibraryTab = { viewModel.selectTab(MainTab.LIBRARY) }
                             )
                             when (selectedTab) {
                                 MainTab.HOME -> Unit

@@ -139,7 +139,7 @@ fun PremiumButton(
         PremiumButtonStyle.OUTLINED_GLASS -> BorderStroke(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.45f))
     }
 
-    val shape = RoundedCornerShape(16.dp)
+    val shape = RoundedCornerShape(999.dp)
 
     Box(
         modifier = modifier
@@ -222,15 +222,9 @@ fun PremiumGradientCard(
 
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val gradient = if (isHighlighted) {
-        listOf(
-            MaterialTheme.colorScheme.primaryContainer.copy(alpha = if (isDark) 0.65f else 0.78f),
-            MaterialTheme.colorScheme.secondaryContainer.copy(alpha = if (isDark) 0.35f else 0.45f)
-        )
+        listOf(NoorPalette.DeepEmerald, NoorPalette.Emerald)
     } else {
-        listOf(
-            MaterialTheme.colorScheme.surface,
-            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (isDark) 0.68f else 0.52f)
-        )
+        listOf(MaterialTheme.colorScheme.surface, MaterialTheme.colorScheme.surface)
     }
 
     val borderColor = if (isHighlighted) {
@@ -239,21 +233,21 @@ fun PremiumGradientCard(
         MaterialTheme.colorScheme.secondary.copy(alpha = 0.28f)
     }
 
-    val shape = RoundedCornerShape(20.dp)
+    val shape = NoorArchShape
     val baseModifier = modifier
         .graphicsLayer {
             scaleX = scale
             scaleY = scale
         }
         .shadow(
-            elevation = if (isHighlighted) 8.dp else 3.dp,
+            elevation = if (isHighlighted) 10.dp else 1.dp,
             shape = shape,
             ambientColor = MaterialTheme.colorScheme.secondary.copy(alpha = 0.22f),
             spotColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)
         )
         .clip(shape)
         .background(remember(gradient) { Brush.linearGradient(gradient) })
-        .border(if (isHighlighted) 1.4.dp else 0.9.dp, borderColor, shape)
+        .border(if (isHighlighted) 1.dp else 0.7.dp, if (isHighlighted) NoorPalette.Champagne.copy(alpha=0.55f) else MaterialTheme.colorScheme.outline.copy(alpha=0.35f), shape)
 
     val clickableModifier = if (onClick != null) {
         baseModifier.clickable(

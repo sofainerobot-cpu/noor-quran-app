@@ -103,6 +103,17 @@ import com.example.ui.components.ReadingStreakAndResumeCard
 import com.example.ui.components.RubElHizbBadge
 import com.example.ui.components.TimeOfDayAyahCard
 import com.example.ui.components.rememberVoiceSearchLauncher
+import com.example.ui.components.NoorChip
+import com.example.ui.components.NoorDivider
+import com.example.ui.components.NoorEyebrow
+import com.example.ui.components.NoorProgressRing
+import com.example.ui.components.NoorQuickAction
+import com.example.ui.components.NoorSectionTitle
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Bookmarks
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Explore
+import androidx.compose.material.icons.filled.Psychology
 import com.example.ui.state.AppStrings
 import com.example.ui.theme.AmiriFontFamily
 import com.example.ui.theme.CairoFontFamily
@@ -135,6 +146,9 @@ fun HomeScreen(
     onListenSurah: (Int) -> Unit,
     onLogTaraweeh: (Int) -> Unit,
     onTriggerRandomAyah: () -> Unit,
+    onTogglePrayerDone: (Int) -> Unit = {},
+    onOpenStudyTab: () -> Unit = {},
+    onOpenLibraryTab: () -> Unit = {},
     scrollToTopBus: com.example.ui.components.ScrollToTopBus? = null,
     modifier: Modifier = Modifier
 ) {
@@ -199,7 +213,7 @@ fun HomeScreen(
                             .clipToBounds()
                     ) {
                         Text(
-                            text = strings.appTitle,
+                            text = if (isArabicUi) "السلام عليكم" else "Assalamu alaikum",
                             style = MaterialTheme.typography.headlineMedium,
                             fontFamily = if (isArabicUi) AmiriFontFamily else CairoFontFamily,
                             fontWeight = FontWeight.ExtraBold,
@@ -209,7 +223,7 @@ fun HomeScreen(
                             overflow = TextOverflow.Ellipsis
                         )
                         Text(
-                            text = strings.appSubtitle,
+                            text = if (isArabicUi) "نور القرآن • يومك مع كتاب الله" else "Noor Quran • Your day with the Quran",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
@@ -248,6 +262,47 @@ fun HomeScreen(
                         onOpenPrayerTab = onOpenPrayerTab,
                         isVisible = isVisible
                     )
+                }
+            }
+
+            // Daily worship progress (real persisted data) + quick access
+            item {
+                val prayersDone = Integer.bitCount(settings.prayersDoneMaskToday and 0b11111)
+                val worshipProgress = ((prayersDone / 5f) * 0.5f +
+                    (if (settings.hifzDailyGoal > 0) (settings.hifzCompletedToday.toFloat() / settings.hifzDailyGoal).coerceIn(0f, 1f) else 0f) * 0.25f +
+                    (if (settings.readingStreakDays > 0) 1f else 0f) * 0.25f).coerceIn(0f, 1f)
+                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        NoorProgressRing(worshipProgress, Modifier.size(84.dp)) {
+                            Text("${(worshipProgress * 100).toInt()}%", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.primary)
+                        }
+                        Spacer(Modifier.width(16.dp))
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            NoorSectionTitle(if (isArabicUi) "عبادة اليوم" else "Today's worship",
+                                if (isArabicUi) "اضغط على الصلاة عند أدائها" else "Tap a prayer when performed")
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                listOf("الفجر" to "Fajr", "الظهر" to "Dhuhr", "العصر" to "Asr", "المغرب" to "Maghrib", "العشاء" to "Isha").forEachIndexed { idx, (ar, en) ->
+                                    val done = settings.prayersDoneMaskToday and (1 shl idx) != 0
+                                    Box(Modifier.size(48.dp).clip(CircleShape)
+                                        .background(if (done) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant)
+                                        .clickable { onTogglePrayerDone(idx) }, contentAlignment = Alignment.Center) {
+                                        if (done) Icon(Icons.Filled.Check, if (isArabicUi) ar else en, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(20.dp))
+                                        else Text(if (isArabicUi) ar.take(2) else en.take(2), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                }
+                            }
+                            Text(
+                                if (isArabicUi) "سلسلة القراءة ${settings.readingStreakDays} يوم • الحفظ ${settings.hifzCompletedToday}/${settings.hifzDailyGoal}"
+                                else "Reading streak ${settings.readingStreakDays}d • Hifz ${settings.hifzCompletedToday}/${settings.hifzDailyGoal}",
+                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        NoorQuickAction(if (isArabicUi) "الصلاة" else "Prayer", Icons.Filled.Explore, onOpenPrayerTab, Modifier.weight(1f))
+                        NoorQuickAction(if (isArabicUi) "الأذكار" else "Adhkar", Icons.Filled.AutoAwesome, onOpenSpiritualTab, Modifier.weight(1f))
+                        NoorQuickAction(if (isArabicUi) "التعلم" else "Study", Icons.Filled.Psychology, onOpenStudyTab, Modifier.weight(1f))
+                        NoorQuickAction(if (isArabicUi) "المكتبة" else "Library", Icons.Filled.Bookmarks, onOpenLibraryTab, Modifier.weight(1f))
+                    }
                 }
             }
 
@@ -462,10 +517,8 @@ fun HomeScreen(
 
             // Daily Hadith Card
             item {
-                PremiumGradientCard(
-                    isHighlighted = false,
-                    modifier = Modifier.testTag("daily_hadith_card")
-                ) {
+                Column(Modifier.fillMaxWidth().testTag("daily_hadith_card").padding(horizontal = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    NoorSectionTitle(strings.hadithOfTheDay)
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -551,10 +604,7 @@ fun HomeScreen(
             // Quick Surahs
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    PremiumSectionHeader(
-                        title = if (isArabicUi) "سور مختارة" else "Quick Access",
-                        isArabicUi = isArabicUi
-                    )
+                    NoorSectionTitle(if (isArabicUi) "سور مختارة" else "Quick Access")
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         items(quickSurahNumbers, key = { it }) { surahNum ->
                             val meta = QuranCatalog.getSurah(surahNum)
@@ -612,11 +662,12 @@ fun HomeScreen(
                         }
                     },
                     singleLine = true,
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(999.dp),
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedContainerColor = MaterialTheme.colorScheme.surface,
-                        unfocusedContainerColor = MaterialTheme.colorScheme.surface,
-                        focusedBorderColor = MaterialTheme.colorScheme.secondary
+                        focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                        focusedBorderColor = MaterialTheme.colorScheme.secondary,
+                        unfocusedBorderColor = Color.Transparent
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -661,10 +712,7 @@ fun HomeScreen(
 
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    PremiumSectionHeader(
-                        title = if (isArabicUi) "فهرس المصحف الشريف" else "Holy Quran Index",
-                        isArabicUi = isArabicUi
-                    )
+                    NoorSectionTitle(if (isArabicUi) "فهرس المصحف الشريف" else "Holy Quran Index", if (isArabicUi) "١١٤ سورة • ٣٠ جزءاً" else "114 surahs • 30 juz")
                     PrimaryTabRow(
                         selectedTabIndex = selectedSubTab,
                         containerColor = Color.Transparent,
@@ -744,14 +792,12 @@ private fun SurahIndexRow(
     isArabicUi: Boolean,
     onClick: () -> Unit
 ) {
+    Column(Modifier.fillMaxWidth().testTag("surah_item_${surah.number}")) {
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(18.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(0.9.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.30f)),
-        modifier = Modifier
-            .fillMaxWidth()
-            .testTag("surah_item_${surah.number}")
+        color = Color.Transparent,
+        modifier = Modifier.fillMaxWidth()
     ) {
         Row(
             modifier = Modifier
@@ -817,6 +863,8 @@ private fun SurahIndexRow(
             }
         }
     }
+    NoorDivider()
+    }
 }
 
 @Composable
@@ -829,14 +877,12 @@ private fun JuzIndexRow(
     val startSurah = QuranCatalog.getSurah(juz.startSurah)
     val endSurah = QuranCatalog.getSurah(juz.endSurah)
 
+    Column(Modifier.fillMaxWidth().testTag("juz_item_${juz.number}")) {
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(18.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(0.9.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.30f)),
-        modifier = Modifier
-            .fillMaxWidth()
-            .testTag("juz_item_${juz.number}")
+        color = Color.Transparent,
+        modifier = Modifier.fillMaxWidth()
     ) {
         Row(
             modifier = Modifier
@@ -885,5 +931,7 @@ private fun JuzIndexRow(
                 )
             }
         }
+    }
+    NoorDivider()
     }
 }
