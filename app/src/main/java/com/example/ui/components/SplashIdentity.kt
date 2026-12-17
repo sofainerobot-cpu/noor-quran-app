@@ -98,11 +98,11 @@ private class SplashGeom(val w: Float, val h: Float, val t: Float, val dp: Float
     val cx = w / 2f
     // Mushaf appears near centre, then settles lower (reference layout)
     // as it opens, leaving the upper centre for the illuminated name.
-    val spineY = lerp(h * 0.56f, h * 0.725f, smooth(t, 0.28f, 0.80f)) +
+    val spineY = lerp(h * 0.56f, h * 0.735f, smooth(t, 0.28f, 0.80f)) +
         (1f - appear) * 16f * dp
     val scale = 0.80f + 0.20f * appear
-    val pageW = min(w * 0.405f, 172f * dp) * scale
-    val pageH = pageW * 0.64f
+    val pageW = min(w * 0.385f, 164f * dp) * scale
+    val pageH = pageW * 0.70f
 }
 
 @Composable
@@ -140,7 +140,7 @@ fun NoorQuranSplashOverlay(
             .graphicsLayer { alpha = overlayAlpha.value }
             .background(
                 Brush.verticalGradient(
-                    listOf(Color(0xFF0B3B2C), Color(0xFF06231A), EmeraldDeep)
+                    listOf(Color(0xFF083324), Color(0xFF041A12), EmeraldDeep)
                 )
             )
             .testTag("noor_splash_overlay")
@@ -156,8 +156,8 @@ fun NoorQuranSplashOverlay(
                 drawRect(
                     brush = Brush.radialGradient(
                         colors = listOf(
-                            GoldBright.copy(alpha = 0.30f * g.wash),
-                            GoldMid.copy(alpha = 0.14f * g.wash),
+                            GoldBright.copy(alpha = 0.13f * g.wash),
+                            GoldMid.copy(alpha = 0.06f * g.wash),
                             Color.Transparent
                         ),
                         center = Offset(g.cx, g.spineY - g.pageH * 0.4f),
@@ -182,7 +182,7 @@ private fun DrawScope.drawBackdropLayer(t: Float) {
     drawRect(
         brush = Brush.radialGradient(
             colors = listOf(
-                EmeraldGlow.copy(alpha = 0.42f * a),
+                EmeraldGlow.copy(alpha = 0.30f * a),
                 EmeraldMid.copy(alpha = 0.25f * a),
                 Color.Transparent
             ),
@@ -351,6 +351,18 @@ private fun DrawScope.drawMosqueSilhouette(g: SplashGeom, a: Float) {
         }
     }
 
+    // Arched lit windows along the mosque base.
+    for (i in -3..3) {
+        val wx = g.cx + i * g.w * 0.075f
+        val win = Path().apply {
+            moveTo(wx - 4f * dp, base - 2f * dp)
+            lineTo(wx - 4f * dp, base - 13f * dp)
+            quadraticTo(wx, base - 19f * dp, wx + 4f * dp, base - 13f * dp)
+            lineTo(wx + 4f * dp, base - 2f * dp)
+            close()
+        }
+        drawPath(win, GoldBright.copy(alpha = 0.55f * a))
+    }
     // Ground line of the silhouette.
     drawRect(fill, topLeft = Offset(g.w * 0.16f, base - 4f * dp), size = Size(g.w * 0.68f, 5f * dp))
     dome(g.cx, g.w * 0.34f, g.h * 0.082f)
@@ -470,8 +482,8 @@ private fun DrawScope.drawLightLayer(t: Float) {
     drawCircle(
         brush = Brush.radialGradient(
             colors = listOf(
-                Color.White.copy(alpha = 0.55f * g.glow),
-                GoldBright.copy(alpha = 0.38f * g.glow),
+                Color.White.copy(alpha = 0.38f * g.glow),
+                GoldBright.copy(alpha = 0.26f * g.glow),
                 GoldMid.copy(alpha = 0.16f * g.glow),
                 Color.Transparent
             ),
@@ -499,7 +511,7 @@ private fun DrawScope.drawLightLayer(t: Float) {
                 colors = listOf(
                     Color.Transparent,
                     GoldBright.copy(alpha = 0.13f * g.glow),
-                    GoldBright.copy(alpha = 0.30f * g.glow)
+                    GoldBright.copy(alpha = 0.20f * g.glow)
                 ),
                 startY = topY, endY = src.y
             )
@@ -642,6 +654,27 @@ private fun DrawScope.drawMushafLayer(t: Float) {
         }
     }
 
+    // Page-block thickness along the bottom edge (layered leaves).
+    if (g.open > 0.25f) {
+        for (side in listOf(-1f, 1f)) {
+            val thick = Path().apply {
+                moveTo(cx, spineY)
+                quadraticTo(
+                    cx + side * pageW * 0.48f, spineY - pageH * 0.20f,
+                    cx + side * pageW, spineY - pageH * 0.06f
+                )
+                lineTo(cx + side * pageW * 0.99f, spineY + pageH * 0.055f)
+                quadraticTo(
+                    cx + side * pageW * 0.48f, spineY - pageH * 0.06f,
+                    cx, spineY + pageH * 0.10f
+                )
+                close()
+            }
+            drawPath(thick, CreamShade.copy(alpha = 0.9f * a * smooth(t, 0.25f, 0.5f)))
+            drawPath(thick, GoldDeep.copy(alpha = 0.7f * a), style = Stroke(1.2f * dp))
+        }
+    }
+
     // Main open pages; width/perspective follows the opening progress:
     // pages start folded toward the spine and flatten as open -> 1.
     val fold = 1f - g.open
@@ -651,10 +684,10 @@ private fun DrawScope.drawMushafLayer(t: Float) {
             val outerTopY = spineY - pageH * (0.84f - fold * 0.30f)
             val outerBotY = spineY - pageH * (0.06f + fold * 0.55f)
             moveTo(cx, spineY)
-            quadraticTo(cx + side * pageW * 0.45f, spineY - pageH * 0.20f, outerX, outerBotY)
+            quadraticTo(cx + side * pageW * (0.45f - fold * 0.36f), spineY - pageH * 0.20f, outerX, outerBotY)
             lineTo(outerX - side * pageW * 0.05f, outerTopY)
             quadraticTo(
-                cx + side * pageW * 0.44f, spineY - pageH * 1.02f,
+                cx + side * pageW * (0.44f - fold * 0.34f), spineY - pageH * 1.02f,
                 cx, spineY - pageH * 0.94f
             )
             close()
@@ -719,9 +752,9 @@ private fun DrawScope.drawMushafLayer(t: Float) {
     // Closed front cover swinging away around the spine (perspective:
     // projected width shrinks as it rotates open, then it is gone).
     if (g.open < 0.92f) {
-        val proj = cos(g.open * 1.35f).coerceAtLeast(0f)
+        val proj = cos(g.open * 1.85f).coerceAtLeast(0f)
         val coverW = pageW * 1.02f * proj
-        val coverAlpha = a * (1f - smooth(t, 0.42f, 0.58f))
+        val coverAlpha = a * (1f - smooth(t, 0.30f, 0.48f))
         if (coverW > 2f * dp && coverAlpha > 0f) {
             val topY = spineY - pageH * 1.04f
             val cover = Path().apply {
@@ -807,7 +840,7 @@ private fun DrawScope.drawRehal(g: SplashGeom, a: Float) {
     val footY = g.spineY + g.pageH * 1.12f
     val halfTop = g.pageW * 0.78f
     val halfFoot = g.pageW * 0.88f
-    val plankW = 15f * dp
+    val plankW = 23f * dp
 
     fun plank(fromX: Float, toX: Float, dark: Boolean) {
         val dir = if (toX > fromX) 1f else -1f
@@ -867,7 +900,7 @@ private fun SplashNameLayer(isArabicUi: Boolean, progress: () -> Float) {
         Column(
             modifier = Modifier
                 .align(Alignment.TopCenter)
-                .padding(top = maxHeight * 0.325f, start = 24.dp, end = 24.dp)
+                .padding(top = maxHeight * 0.312f, start = 24.dp, end = 24.dp)
                 .drawBehind {
                     val reveal = smooth(progress(), 0.60f, 0.87f)
                     if (reveal > 0f) {
@@ -875,7 +908,7 @@ private fun SplashNameLayer(isArabicUi: Boolean, progress: () -> Float) {
                         drawRect(
                             brush = Brush.radialGradient(
                                 colors = listOf(
-                                    GoldBright.copy(alpha = 0.30f * reveal),
+                                    GoldBright.copy(alpha = 0.20f * reveal),
                                     GoldMid.copy(alpha = 0.12f * reveal),
                                     Color.Transparent
                                 ),
@@ -907,19 +940,13 @@ private fun SplashNameLayer(isArabicUi: Boolean, progress: () -> Float) {
                     translationY = (1f - reveal) * 14.dp.toPx()
                 },
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(6.dp)
+            verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
             // Small arch + dome ornament above the name (reference motif).
             Canvas(Modifier.width(118.dp).height(30.dp)) {
                 val dp = 1.dp.toPx()
                 val cx = size.width / 2f
                 val base = size.height - 2f * dp
-                val arch = Path().apply {
-                    moveTo(4f * dp, base)
-                    cubicTo(4f * dp, size.height * 0.30f, cx - 26f * dp, 8f * dp, cx, 3f * dp)
-                    cubicTo(cx + 26f * dp, 8f * dp, size.width - 4f * dp, size.height * 0.30f, size.width - 4f * dp, base)
-                }
-                drawPath(arch, GoldMid, style = Stroke(1.6f * dp))
                 val dome = Path().apply {
                     moveTo(cx - 13f * dp, base)
                     cubicTo(cx - 13f * dp, base - 13f * dp, cx - 4f * dp, base - 17f * dp, cx, base - 17f * dp)
@@ -944,7 +971,7 @@ private fun SplashNameLayer(isArabicUi: Boolean, progress: () -> Float) {
                     fontFamily = AmiriFontFamily,
                     fontSize = arabicSize,
                     fontWeight = FontWeight.Bold,
-                    color = GoldBright,
+                    color = Color(0xFFF0C75E),
                     style = TextStyle(shadow = glowShadow)
                 )
                 FramedLatinName("Noor Quran", latinSize)
@@ -954,7 +981,7 @@ private fun SplashNameLayer(isArabicUi: Boolean, progress: () -> Float) {
                     fontFamily = CairoFontFamily,
                     fontSize = latinSize,
                     fontWeight = FontWeight.Bold,
-                    color = GoldBright,
+                    color = Color(0xFFF0C75E),
                     style = TextStyle(shadow = glowShadow)
                 )
                 Text(
@@ -962,7 +989,7 @@ private fun SplashNameLayer(isArabicUi: Boolean, progress: () -> Float) {
                     fontFamily = AmiriFontFamily,
                     fontSize = arabicSize,
                     fontWeight = FontWeight.Bold,
-                    color = GoldBright,
+                    color = Color(0xFFF0C75E),
                     style = TextStyle(shadow = glowShadow)
                 )
             }
