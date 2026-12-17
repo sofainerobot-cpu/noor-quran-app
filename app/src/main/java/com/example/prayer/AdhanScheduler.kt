@@ -15,6 +15,20 @@ object AdhanScheduler {
 
     fun scheduleDailyAdhanAlerts(context: Context, result: PrayerTimesResult) {
         PrayerAlarmStore.saveTimes(context, result)
+        // Guarantee the selected voice is on disk BEFORE prayer time.
+        // Previously it was only downloaded when the user changed the
+        // voice, so the default voice streamed 2-4MB from GitHub at
+        // prayer time and died after a few buffered seconds on a weak
+        // connection / screen-off. Download once, in background.
+        Thread {
+            runCatching {
+                val voice = AdhanVoices.byId(
+                    context.getSharedPreferences("adhan_prefs", Context.MODE_PRIVATE)
+                        .getString("adhan_voice_id", null)
+                )
+                AdhanAudioStore.ensureDownloaded(context.applicationContext, voice)
+            }
+        }.start()
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         AdhanReceiver.ensureChannel(manager)
 

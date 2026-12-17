@@ -148,3 +148,27 @@ class ProfessionalRedesignTest {
         assertFalse(AppUpdateChecker.isAllowedApkUrl("not a url"))
     }
 }
+
+class AdhanIdempotencyTest {
+    @org.junit.Test fun samePrayerSameDayPlaysOnce() {
+        val now = 1_700_000_000_000L
+        val key = com.example.prayer.AdhanIdempotency.keyFor(205, now)
+        org.junit.Assert.assertTrue(
+            com.example.prayer.AdhanIdempotency.shouldPlay(null, 0L, key, now))
+        org.junit.Assert.assertFalse(
+            com.example.prayer.AdhanIdempotency.shouldPlay(key, now, key, now + 4_000L))
+        org.junit.Assert.assertFalse(
+            com.example.prayer.AdhanIdempotency.shouldPlay(key, now, key, now + 3_600_000L))
+    }
+    @org.junit.Test fun differentPrayerOrDayPlays() {
+        val now = 1_700_000_000_000L
+        val isha = com.example.prayer.AdhanIdempotency.keyFor(205, now)
+        val fajr = com.example.prayer.AdhanIdempotency.keyFor(201, now)
+        val tomorrow = com.example.prayer.AdhanIdempotency.keyFor(205, now + 86_400_000L)
+        org.junit.Assert.assertTrue(
+            com.example.prayer.AdhanIdempotency.shouldPlay(isha, now, fajr, now + 60_000L))
+        org.junit.Assert.assertTrue(
+            com.example.prayer.AdhanIdempotency.shouldPlay(isha, now, tomorrow, now + 86_400_000L))
+        org.junit.Assert.assertNotEquals(isha, tomorrow)
+    }
+}

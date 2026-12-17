@@ -657,6 +657,31 @@ fun SettingsSheet(
                         isArabicUi = isArabicUi,
                         onVoiceSelected = onAdhanVoiceChange
                     )
+                    // Battery managers (Tecno/HiOS etc.) can kill
+                    // background playback; let the user exempt the app
+                    // so the full adhan always completes.
+                    val batteryCtx = LocalContext.current
+                    TextButton(onClick = {
+                        runCatching {
+                            val pm = batteryCtx.getSystemService(
+                                android.content.Context.POWER_SERVICE
+                            ) as android.os.PowerManager
+                            if (!pm.isIgnoringBatteryOptimizations(batteryCtx.packageName)) {
+                                batteryCtx.startActivity(
+                                    android.content.Intent(
+                                        android.provider.Settings
+                                            .ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                                        android.net.Uri.parse("package:" + batteryCtx.packageName)
+                                    )
+                                )
+                            }
+                        }
+                    }) {
+                        Text(
+                            if (isArabicUi) "السماح بتشغيل الأذان كاملًا في الخلفية (استثناء من توفير البطارية)"
+                            else "Allow the full adhan in the background (battery exemption)"
+                        )
+                    }
                 }
                 }
             }

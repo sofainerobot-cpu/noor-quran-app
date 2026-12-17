@@ -7,6 +7,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.media.AudioAttributes
+import android.media.AudioFocusRequest
+import android.media.AudioManager
 import android.media.MediaPlayer
 import android.media.RingtoneManager
 import android.os.Build
@@ -27,12 +29,19 @@ class AdhanPlaybackService : Service() {
     private var player: MediaPlayer? = null
     private val handler = android.os.Handler(android.os.Looper.getMainLooper())
     private var prepareTimeout: Runnable? = null
+    private var wakeLock: PowerManager.WakeLock? = null
+    private var audioManager: AudioManager? = null
+    private var focusRequest: AudioFocusRequest? = null
+    private var playingNotifId: Int = -1
+    private var fallbackTried = false
+    @Volatile private var pausedForFocus = false
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) {
             stopPlayback()
+            releaseWakeAndFocus()
             stopSelf()
             return START_NOT_STICKY
         }
@@ -86,6 +95,17 @@ class AdhanPlaybackService : Service() {
             startForeground(notifId, notification)
         }
 
+        // Duplicate trigger for the prayer already playing: ignore it.
+        // Restarting here cut the adhan and replayed from zero.
+        if (player != null && playingNotifId == notifId) return START_NOT_STICKY
+        if (!AdhanIdempotency.claim(this, notifId)) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        playingNotifId = notifId
+        fallbackTried = false
+        acquireWakeLock()
+        requestAudioFocus()
         playSelectedAdhan()
         return START_NOT_STICKY
     }
@@ -117,7 +137,7 @@ class AdhanPlaybackService : Service() {
                 stopSelf()
             }
             mp.setOnErrorListener { _, _, _ ->
-                playFallbackTone()
+                if (!fallbackTried) { fallbackTried = true; playFallbackTone() }
                 true
             }
             // Streaming on a weak connection can hang in prepare forever
@@ -132,14 +152,16 @@ class AdhanPlaybackService : Service() {
     private fun playFallbackTone() {
         runCatching {
             stopPlayback()
-            // Bundled adhan preview first (real adhan, works offline);
-            // system tone only if even that fails.
+            // Bundled FULL adhan (257s, works offline) — never the
+            // 12-20s picker preview, which cut prayer-time playback
+            // short whenever streaming failed. System tone only if
+            // even the bundled file fails.
             val bundled = runCatching {
                 val voice = AdhanVoices.byId(
                     getSharedPreferences("adhan_prefs", Context.MODE_PRIVATE)
                         .getString("adhan_voice_id", null)
                 )
-                val resName = "adhan_preview_" + voice.id
+                val resName = "adhan_full_alafasy"
                 val resId = resources.getIdentifier(resName, "raw", packageName)
                 if (resId != 0) android.net.Uri.parse("android.resource://$packageName/$resId") else null
             }.getOrNull()
@@ -152,6 +174,7 @@ class AdhanPlaybackService : Service() {
                     .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
                     .build()
             )
+            mp.setWakeMode(applicationContext, PowerManager.PARTIAL_WAKE_LOCK)
             mp.setDataSource(this, uri)
             mp.setOnPreparedListener { it.start() }
             mp.setOnCompletionListener {
@@ -172,8 +195,90 @@ class AdhanPlaybackService : Service() {
         player = null
     }
 
+    private fun acquireWakeLock() {
+        runCatching {
+            val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+            wakeLock?.release()
+            wakeLock = pm.newWakeLock(
+                PowerManager.PARTIAL_WAKE_LOCK, "NoorQuran:AdhanPlayback"
+            ).apply {
+                setReferenceCounted(false)
+                // Full adhan is under 5 minutes; 10 is a hard ceiling
+                // so a stuck player can never drain the battery.
+                acquire(10 * 60 * 1000L)
+            }
+        }
+    }
+
+    private fun requestAudioFocus() {
+        runCatching {
+            val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+            audioManager = am
+            val attrs = AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_ALARM)
+                .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                .build()
+            val listener = AudioManager.OnAudioFocusChangeListener { change ->
+                when (change) {
+                    AudioManager.AUDIOFOCUS_LOSS_TRANSIENT,
+                    AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> {
+                        // e.g. a call: pause, resume when focus returns.
+                        if (player?.isPlaying == true) {
+                            pausedForFocus = true
+                            runCatching { player?.pause() }
+                        }
+                    }
+                    AudioManager.AUDIOFOCUS_GAIN -> {
+                        if (pausedForFocus) {
+                            pausedForFocus = false
+                            runCatching { player?.start() }
+                        }
+                    }
+                    // AUDIOFOCUS_LOSS (permanent): an alarm keeps
+                    // playing; the user stops it with إيقاف الأذان.
+                }
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                val req = AudioFocusRequest.Builder(
+                    AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_EXCLUSIVE
+                ).setAudioAttributes(attrs)
+                    .setOnAudioFocusChangeListener(listener)
+                    .setWillPauseWhenDucked(false)
+                    .build()
+                focusRequest = req
+                am.requestAudioFocus(req)
+            } else {
+                @Suppress("DEPRECATION")
+                am.requestAudioFocus(
+                    listener, AudioManager.STREAM_ALARM,
+                    AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_EXCLUSIVE
+                )
+            }
+        }
+    }
+
+    private fun releaseWakeAndFocus() {
+        runCatching { if (wakeLock?.isHeld == true) wakeLock?.release() }
+        wakeLock = null
+        runCatching {
+            val am = audioManager
+            val req = focusRequest
+            if (am != null && req != null &&
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+            ) am.abandonAudioFocusRequest(req)
+        }
+        focusRequest = null
+    }
+
+    /** Swiping the app away must not stop the adhan. */
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        // Keep playing: foreground service + wake lock own playback,
+        // not the activity/task.
+    }
+
     override fun onDestroy() {
         stopPlayback()
+        releaseWakeAndFocus()
         super.onDestroy()
     }
 
