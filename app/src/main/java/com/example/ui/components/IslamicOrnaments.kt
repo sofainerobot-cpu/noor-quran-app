@@ -104,25 +104,6 @@ fun SurahOrnamentalBanner(
     val container = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
 
     NoorHero(modifier = modifier.fillMaxWidth()) {
-        Canvas(modifier = Modifier.matchParentSize()) {
-            val w = size.width
-            val h = size.height
-            // Subtle corner diamond accents
-            val diamond = Path().apply {
-                moveTo(12f, 0f)
-                lineTo(24f, 12f)
-                lineTo(12f, 24f)
-                lineTo(0f, 12f)
-                close()
-            }
-            drawPath(diamond, color = secondary.copy(alpha = 0.14f))
-            drawCircle(
-                color = primary.copy(alpha = 0.06f),
-                radius = h * 0.6f,
-                center = Offset(w * 0.92f, h * 0.25f)
-            )
-        }
-
         Column(
             modifier = Modifier.fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally
