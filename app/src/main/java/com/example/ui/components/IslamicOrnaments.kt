@@ -55,6 +55,74 @@ fun RubElHizbBadge(
         modifier = modifier.size(size),
         contentAlignment = Alignment.Center
     ) {
+        Canvas(modifier = Modifier.matchParentSize()) {
+            val side = this.size.minDimension * 0.64f
+            val topLeft = Offset((this.size.width - side) / 2f, (this.size.height - side) / 2f)
+            val squareSize = androidx.compose.ui.geometry.Size(side, side)
+
+            // First square
+            drawRect(color = fillColor, topLeft = topLeft, size = squareSize)
+            drawRect(color = strokeColor, topLeft = topLeft, size = squareSize, style = Stroke(width = 1.6.dp.toPx()))
+
+            // Second square rotated 45 degrees
+            rotate(degrees = 45f) {
+                drawRect(color = fillColor, topLeft = topLeft, size = squareSize)
+                drawRect(color = strokeColor, topLeft = topLeft, size = squareSize, style = Stroke(width = 1.6.dp.toPx()))
+            }
+
+            // Inner circle ring
+            drawCircle(
+                color = strokeColor.copy(alpha = 0.35f),
+                radius = this.size.minDimension * 0.27f,
+                style = Stroke(width = 1.dp.toPx())
+            )
+        }
+        Text(
+            text = numberText,
+            style = MaterialTheme.typography.labelMedium.copy(
+                fontWeight = FontWeight.Bold,
+                fontSize = if (numberText.length >= 3) 10.sp else 12.sp
+            ),
+            color = textColor,
+            maxLines = 1
+        )
+    }
+}
+
+/**
+ * Ornamental Surah Banner displayed at the top of a Surah in the Reader.
+ */
+@Composable
+fun SurahOrnamentalBanner(
+    surah: SurahMeta,
+    isArabicUi: Boolean,
+    showBismillah: Boolean,
+    modifier: Modifier = Modifier
+) {
+    val primary = MaterialTheme.colorScheme.primary
+    val secondary = MaterialTheme.colorScheme.secondary
+    val container = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
+
+    NoorHero(modifier = modifier.fillMaxWidth()) {
+        Canvas(modifier = Modifier.matchParentSize()) {
+            val w = size.width
+            val h = size.height
+            // Subtle corner diamond accents
+            val diamond = Path().apply {
+                moveTo(12f, 0f)
+                lineTo(24f, 12f)
+                lineTo(12f, 24f)
+                lineTo(0f, 12f)
+                close()
+            }
+            drawPath(diamond, color = secondary.copy(alpha = 0.14f))
+            drawCircle(
+                color = primary.copy(alpha = 0.06f),
+                radius = h * 0.6f,
+                center = Offset(w * 0.92f, h * 0.25f)
+            )
+        }
+
         Column(
             modifier = Modifier.fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally
