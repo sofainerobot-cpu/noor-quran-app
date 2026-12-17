@@ -93,6 +93,12 @@ import com.example.ui.components.PremiumButton
 import com.example.ui.components.PremiumButtonStyle
 import com.example.ui.components.PremiumGradientCard
 import com.example.ui.components.PremiumSectionHeader
+import com.example.ui.components.NoorChip
+import com.example.ui.components.NoorEyebrow
+import com.example.ui.components.NoorHero
+import com.example.ui.components.NoorPalette
+import com.example.ui.components.NoorScreenHeader
+import com.example.ui.components.NoorSectionTitle
 import com.example.ui.components.RamadanCompanionCard
 import com.example.ui.state.AppStrings
 import com.example.ui.state.PrayerUiState
@@ -176,8 +182,9 @@ fun PrayerScreen(
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             item {
-                PremiumSectionHeader(
+                NoorScreenHeader(
                     title = if (selectedSubTab == 0) strings.prayerTitle else strings.hijriCalendarTitle,
+                    subtitle = if (isArabicUi) "مواقيت دقيقة وأذان موثوق" else "Accurate times, reliable adhan",
                     isArabicUi = isArabicUi,
                     trailing = {
                         IconButton(onClick = onRefreshTimes) {
@@ -296,27 +303,29 @@ fun PrayerScreen(
                                         text = pt?.cityLabel ?: settings.prayerCityName,
                                         style = MaterialTheme.typography.titleMedium,
                                         fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.primary
+                                        color = Color.White
                                     )
                                     if (prayerState.isAutoDetectedLocation) {
                                         Text(
                                             text = if (isArabicUi) "موقع مكتشف تلقائياً" else "Auto-detected location",
                                             style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            color = Color.White.copy(alpha = 0.8f)
                                         )
                                     }
                                 }
                                 Text(
                                     text = if (isArabicUi) (pt?.hijriDateAr ?: "") else (pt?.hijriDateEn ?: ""),
                                     style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.secondary
+                                    color = NoorPalette.Champagne
                                 )
                             }
 
+                            NoorEyebrow(strings.nextPrayerLabel)
                             Text(
-                                text = "${strings.nextPrayerLabel}: ${if (isArabicUi) prayerState.nextPrayerNameAr else prayerState.nextPrayerNameEn}",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold
+                                text = if (isArabicUi) prayerState.nextPrayerNameAr else prayerState.nextPrayerNameEn,
+                                style = MaterialTheme.typography.headlineMedium,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = Color.White
                             )
 
                             val liveCountdown by countdownTextFlow.collectAsStateWithLifecycle()
@@ -325,7 +334,7 @@ fun PrayerScreen(
                                 style = TextStyle(
                                     fontFamily = CairoFontFamily,
                                     fontWeight = FontWeight.ExtraBold,
-                                    fontSize = 48.sp,
+                                    fontSize = 56.sp,
                                     lineHeight = 56.sp,
                                     fontFeatureSettings = "tnum"
                                 ),
@@ -367,11 +376,16 @@ fun PrayerScreen(
                                             horizontalArrangement = Arrangement.SpaceBetween,
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
+                                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                                Box(Modifier.size(if (isNext) 12.dp else 8.dp).clip(CircleShape)
+                                                    .background(if (isNext) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.outline))
+                                                Spacer(Modifier.width(12.dp))
                                             Text(
                                                 text = if (isArabicUi) ar else en,
                                                 style = MaterialTheme.typography.titleSmall,
                                                 fontWeight = if (isNext) FontWeight.ExtraBold else FontWeight.SemiBold
                                             )
+                                            }
                                             Text(
                                                 text = time,
                                                 style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
@@ -391,25 +405,14 @@ fun PrayerScreen(
                 item {
                     PremiumGradientCard {
                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Text(
-                                text = if (isArabicUi) "طريقة حساب مواقيت الصلاة" else "Prayer calculation method",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold
-                            )
+NoorSectionTitle(if (isArabicUi) "طريقة الحساب والمذهب" else "Calculation & madhab")
                             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 items(PrayerCalculationMethod.entries) { method ->
-                                    FilterChip(
+                                    NoorChip(
+                                        label = if (isArabicUi) method.labelAr else method.labelEn,
                                         selected = settings.prayerCalculationMethod == method,
                                         onClick = { onCalculationMethodChange(method) },
-                                        label = {
-                                            Text(
-                                                text = if (isArabicUi) method.labelAr else method.labelEn,
-                                                maxLines = 1
-                                            )
-                                        },
-                                        modifier = Modifier
-                                            .heightIn(min = 48.dp)
-                                            .testTag("prayer_method_${method.name}")
+                                        modifier = Modifier.testTag("prayer_method_${method.name}")
                                     )
                                 }
                             }
@@ -420,18 +423,11 @@ fun PrayerScreen(
                             )
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 AsrMadhab.entries.forEach { madhab ->
-                                    FilterChip(
+                                    NoorChip(
+                                        label = if (isArabicUi) madhab.labelAr else madhab.labelEn,
                                         selected = settings.asrMadhab == madhab,
                                         onClick = { onAsrMadhabChange(madhab) },
-                                        label = {
-                                            Text(
-                                                text = if (isArabicUi) madhab.labelAr else madhab.labelEn,
-                                                maxLines = 1
-                                            )
-                                        },
-                                        modifier = Modifier
-                                            .heightIn(min = 48.dp)
-                                            .testTag("asr_madhab_${madhab.name}")
+                                        modifier = Modifier.testTag("asr_madhab_${madhab.name}")
                                     )
                                 }
                             }
@@ -644,7 +640,7 @@ private fun HijriCalendarSection(isArabicUi: Boolean) {
                             },
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.ExtraBold,
-                            color = MaterialTheme.colorScheme.secondary
+                            color = NoorPalette.Champagne
                         )
                         Text(
                             text = if (isArabicUi) {
@@ -757,10 +753,7 @@ private fun HijriCalendarSection(isArabicUi: Boolean) {
             }
         }
 
-        PremiumSectionHeader(
-            title = if (isArabicUi) "المناسبات الإسلامية السنوية" else "Islamic Events & Milestones",
-            isArabicUi = isArabicUi
-        )
+NoorSectionTitle(if (isArabicUi) "المناسبات الإسلامية السنوية" else "Islamic Events & Milestones")
 
         HijriCalendarHelper.islamicEvents.forEach { ev ->
             val isThisMonth = ev.hijriMonth == viewMonth
@@ -852,7 +845,7 @@ private fun QiblaCompassCard(
             )
 
             Box(
-                modifier = Modifier.size(200.dp),
+                modifier = Modifier.size(248.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Canvas(modifier = Modifier.fillMaxSize()) {
@@ -922,6 +915,17 @@ private fun QiblaCompassCard(
                 fontWeight = FontWeight.Bold,
                 color = if (isFacingQibla) Color(0xFF10B981) else MaterialTheme.colorScheme.secondary
             )
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                Text(if (isArabicUi) "شمال" else "N", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.error)
+                Text(if (isArabicUi) "شرق" else "E", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(if (isArabicUi) "جنوب" else "S", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(if (isArabicUi) "غرب" else "W", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Text(
+                text = if (isArabicUi) "للمعايرة: حرّك الهاتف على شكل رقم ٨ بعيداً عن المعادن والمغناطيس"
+                       else "To calibrate: wave the phone in a figure-8, away from metal and magnets",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center)
             Text(
                 text = "${strings.distanceToMakkahLabel}: $distanceKm km",
                 style = MaterialTheme.typography.bodySmall,
