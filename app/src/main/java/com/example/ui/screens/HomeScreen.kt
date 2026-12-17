@@ -395,7 +395,7 @@ fun HomeScreen(
                                             IconButton(
                                                 onClick = onTriggerRandomAyah,
                                                 modifier = Modifier
-                                                    .size(34.dp)
+                                                    .size(48.dp)
                                                     .testTag("home_random_ayah_button")
                                             ) {
                                                 Icon(
@@ -418,7 +418,7 @@ fun HomeScreen(
                                                     AyahImageSharer.shareAyahAsImage(context, item, showTranslation = true)
                                                 },
                                                 modifier = Modifier
-                                                    .size(34.dp)
+                                                    .size(48.dp)
                                                     .testTag("noor_share_image_button")
                                             ) {
                                                 Icon(
