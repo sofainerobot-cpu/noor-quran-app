@@ -164,6 +164,6 @@ dependencies {
 // Quality gate: the shipped APK is built with assembleDebug in CI, so unit
 // tests run as part of that build. A failing test blocks the APK instead of
 // silently shipping a regression to users.
-tasks.named("assembleDebug") {
+tasks.matching { it.name == "assembleDebug" }.configureEach {
   dependsOn("testDebugUnitTest")
 }
