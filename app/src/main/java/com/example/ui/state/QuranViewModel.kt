@@ -386,6 +386,7 @@ class QuranViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             val currentSettings = settings.value
             prefs.updateLastRead(surahNumber, clampedAyah)
+            prefs.recordRecentSurah(surahNumber)
             loadSurah(surahNumber, currentSettings)
             // Warm the first ayahs so tapping play starts instantly (local file).
             launch { repository.prefetchAyahAudio(currentSettings.reciterEdition, surahNumber, clampedAyah) }
@@ -707,6 +708,7 @@ class QuranViewModel(application: Application) : AndroidViewModel(application) {
             return
         }
         viewModelScope.launch {
+            prefs.addSearchHistory(query)
             _exploreState.update { it.copy(isSearching = true, searchError = null) }
             val result = repository.searchQuran(query, settings.value.primaryTranslation)
             _exploreState.update { state ->
@@ -1053,6 +1055,10 @@ class QuranViewModel(application: Application) : AndroidViewModel(application) {
     fun resetDhikr(id: String) {
         _adhkarCounts.update { it - id }
     }
+
+    fun toggleFavoriteDhikr(id: String) = viewModelScope.launch { prefs.toggleFavoriteDhikr(id) }
+    fun clearSearchHistory() = viewModelScope.launch { prefs.clearSearchHistory() }
+    fun togglePrayerDone(index: Int) = viewModelScope.launch { prefs.togglePrayerDone(index) }
 
     // --- Settings updates ---
     fun setThemeMode(mode: AppThemeMode) = viewModelScope.launch { prefs.setThemeMode(mode) }

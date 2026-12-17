@@ -346,8 +346,9 @@ data class NavTabSpec<T>(
 )
 
 /**
- * Floating rounded bottom navigation bar with translucent glass surface, gold pill active indicator,
- * muted inactive icons, and proper navigationBarsPadding for gesture/notch safety.
+ * Noor dock: full-width bar, labels always visible, active tab gets an
+ * emerald arch medallion with a champagne dot. No gold pill, never covers
+ * content (it lives in the Scaffold bottomBar slot).
  */
 @Composable
 fun <T> FloatingQuranNavBar(
@@ -357,105 +358,53 @@ fun <T> FloatingQuranNavBar(
     modifier: Modifier = Modifier
 ) {
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    val containerBrush = remember(isDark) {
-        Brush.linearGradient(
-            colors = if (isDark) {
-                listOf(Color(0xEE111E1A), Color(0xEE182B25))
-            } else {
-                listOf(Color(0xF2FDF9F0), Color(0xF2F2E9D6))
-            }
-        )
-    }
-
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .navigationBarsPadding()
-            .padding(horizontal = 12.dp, vertical = 8.dp),
-        contentAlignment = Alignment.Center
+    val buttonSoundEnabled = LocalButtonSoundEnabled.current
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        color = if (isDark) Color(0xFF0C1A16) else Color(0xFFFFFCF4),
+        shadowElevation = 12.dp,
+        tonalElevation = 2.dp
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .shadow(
-                    elevation = 14.dp,
-                    shape = RoundedCornerShape(26.dp),
-                    ambientColor = Color.Black.copy(alpha = 0.45f),
-                    spotColor = MaterialTheme.colorScheme.secondary.copy(alpha = 0.30f)
-                )
-                .clip(RoundedCornerShape(26.dp))
-                .background(containerBrush)
-                .border(
-                    width = 1.dp,
-                    color = MaterialTheme.colorScheme.secondary.copy(alpha = 0.38f),
-                    shape = RoundedCornerShape(26.dp)
-                )
-                .padding(horizontal = 6.dp, vertical = 6.dp)
-        ) {
+        Column {
+            Box(Modifier.fillMaxWidth().height(1.dp).background(
+                Brush.horizontalGradient(listOf(Color.Transparent, NoorPalette.Champagne.copy(alpha = 0.65f), Color.Transparent))))
             Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 6.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 items.forEach { item ->
                     val isSelected = item.tab == selectedTab
                     val iconTint by animateColorAsState(
-                        targetValue = if (isSelected) {
-                            Color(0xFF1A1304)
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f)
-                        },
-                        label = "nav_icon_tint"
-                    )
-
-                    val pillModifier = if (isSelected) {
-                        Modifier
-                            .clip(RoundedCornerShape(20.dp))
-                            .background(
-                                Brush.linearGradient(
-                                    listOf(Color(0xFFE9CA7E), Color(0xFFB68A35))
-                                )
-                            )
-                    } else {
-                        Modifier.clip(RoundedCornerShape(20.dp))
-                    }
-
-                    val buttonSoundEnabled = LocalButtonSoundEnabled.current
-                    Row(
-                        modifier = Modifier
-                            .then(if (isSelected) Modifier.weight(1.35f) else Modifier.weight(1f))
-                            .then(pillModifier)
-                            .clipToBounds()
+                        if (isSelected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant, label = "nav_tint")
+                    val labelColor by animateColorAsState(
+                        if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant, label = "nav_label")
+                    Column(
+                        modifier = Modifier.weight(1f).clip(RoundedCornerShape(18.dp))
                             .clickable {
                                 AppSoundManager.playButtonClick(buttonSoundEnabled)
                                 onSelect(item.tab)
                             }
-                            .defaultMinSize(minHeight = 48.dp)
-                            .padding(horizontal = 8.dp, vertical = 8.dp)
+                            .defaultMinSize(minHeight = 56.dp).padding(vertical = 4.dp)
                             .testTag(item.testTag),
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
                     ) {
-                        Icon(
-                            imageVector = if (isSelected) item.activeIcon else item.inactiveIcon,
-                            contentDescription = item.label,
-                            tint = iconTint,
-                            modifier = Modifier.size(21.dp)
-                        )
-                        AnimatedVisibility(visible = isSelected) {
-                            Row {
-                                Spacer(modifier = Modifier.width(5.dp))
-                                Text(
-                                    text = item.label,
-                                    color = Color(0xFF1A1304),
-                                    fontSize = 11.5.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    maxLines = 1,
-                                    softWrap = false,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
+                        Box(
+                            modifier = Modifier.size(width = 46.dp, height = 32.dp)
+                                .clip(RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp, bottomStart = 12.dp, bottomEnd = 12.dp))
+                                .background(if (isSelected) Brush.linearGradient(listOf(NoorPalette.Emerald, NoorPalette.DeepEmerald)) else Brush.linearGradient(listOf(Color.Transparent, Color.Transparent)))
+                                .border(1.dp, if (isSelected) NoorPalette.Champagne.copy(alpha = 0.75f) else Color.Transparent,
+                                    RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp, bottomStart = 12.dp, bottomEnd = 12.dp)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(if (isSelected) item.activeIcon else item.inactiveIcon, item.label, tint = iconTint, modifier = Modifier.size(21.dp))
                         }
+                        Spacer(Modifier.height(3.dp))
+                        Text(item.label, color = labelColor, fontSize = 11.sp,
+                            fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.SemiBold,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Box(Modifier.padding(top = 2.dp).size(4.dp).clip(CircleShape)
+                            .background(if (isSelected) NoorPalette.Champagne else Color.Transparent))
                     }
                 }
             }

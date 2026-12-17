@@ -91,7 +91,12 @@ data class UserSettings(
     val khatmahPagesReadToday: Int = 0,
     val khatmahLastDateKey: String = "",
     // Kids memorized short surahs
-    val kidsMemorizedSurahs: Set<Int> = emptySet()
+    val kidsMemorizedSurahs: Set<Int> = emptySet(),
+    // Ultimate redesign: real persisted personal data
+    val searchHistory: List<String> = emptyList(),
+    val favoriteAdhkarIds: Set<String> = emptySet(),
+    val recentSurahs: List<Int> = emptyList(),
+    val prayersDoneMaskToday: Int = 0
 )
 
 class UserPreferencesRepository(private val context: Context) {
@@ -159,6 +164,11 @@ class UserPreferencesRepository(private val context: Context) {
         val KHATMAH_LAST_DATE = stringPreferencesKey("khatmah_last_date")
 
         val KIDS_MEMORIZED = stringPreferencesKey("kids_memorized_surahs")
+        val SEARCH_HISTORY = stringPreferencesKey("search_history")
+        val FAVORITE_ADHKAR = stringPreferencesKey("favorite_adhkar_ids")
+        val RECENT_SURAHS = stringPreferencesKey("recent_surahs")
+        val PRAYERS_DONE_MASK = intPreferencesKey("prayers_done_mask")
+        val PRAYERS_DONE_DATE = stringPreferencesKey("prayers_done_date")
     }
 
     private fun todayKey(): String = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
@@ -262,7 +272,11 @@ class UserPreferencesRepository(private val context: Context) {
             khatmahCurrentPage = prefs[Keys.KHATMAH_PAGE] ?: 1,
             khatmahPagesReadToday = khatmahToday,
             khatmahLastDateKey = khatmahDate,
-            kidsMemorizedSurahs = kidsSet
+            kidsMemorizedSurahs = kidsSet,
+            searchHistory = (prefs[Keys.SEARCH_HISTORY] ?: "").split("\u0001").filter { it.isNotBlank() },
+            favoriteAdhkarIds = (prefs[Keys.FAVORITE_ADHKAR] ?: "").split(",").filter { it.isNotBlank() }.toSet(),
+            recentSurahs = (prefs[Keys.RECENT_SURAHS] ?: "").split(",").mapNotNull { it.trim().toIntOrNull() },
+            prayersDoneMaskToday = if ((prefs[Keys.PRAYERS_DONE_DATE] ?: "") == today) (prefs[Keys.PRAYERS_DONE_MASK] ?: 0) else 0
         )
         }
 
@@ -459,5 +473,29 @@ class UserPreferencesRepository(private val context: Context) {
             if (surahNumber in current) current.remove(surahNumber) else current.add(surahNumber)
             prefs[Keys.KIDS_MEMORIZED] = current.sorted().joinToString(",")
         }
+    }
+
+    suspend fun addSearchHistory(query: String) {
+        val q = query.trim(); if (q.length < 2) return
+        context.dataStore.edit { prefs ->
+            val cur = (prefs[Keys.SEARCH_HISTORY] ?: "").split("\u0001").filter { it.isNotBlank() && !it.equals(q, true) }
+            prefs[Keys.SEARCH_HISTORY] = (listOf(q) + cur).take(12).joinToString("\u0001")
+        }
+    }
+    suspend fun clearSearchHistory() = context.dataStore.edit { it[Keys.SEARCH_HISTORY] = "" }
+    suspend fun toggleFavoriteDhikr(id: String) = context.dataStore.edit { prefs ->
+        val cur = (prefs[Keys.FAVORITE_ADHKAR] ?: "").split(",").filter { it.isNotBlank() }.toMutableSet()
+        if (!cur.add(id)) cur.remove(id)
+        prefs[Keys.FAVORITE_ADHKAR] = cur.joinToString(",")
+    }
+    suspend fun recordRecentSurah(surah: Int) = context.dataStore.edit { prefs ->
+        val cur = (prefs[Keys.RECENT_SURAHS] ?: "").split(",").mapNotNull { it.trim().toIntOrNull() }.filter { it != surah }
+        prefs[Keys.RECENT_SURAHS] = (listOf(surah) + cur).take(10).joinToString(",")
+    }
+    suspend fun togglePrayerDone(index: Int) = context.dataStore.edit { prefs ->
+        val today = todayKey()
+        val mask = if ((prefs[Keys.PRAYERS_DONE_DATE] ?: "") == today) (prefs[Keys.PRAYERS_DONE_MASK] ?: 0) else 0
+        prefs[Keys.PRAYERS_DONE_MASK] = mask xor (1 shl index.coerceIn(0, 4))
+        prefs[Keys.PRAYERS_DONE_DATE] = today
     }
 }

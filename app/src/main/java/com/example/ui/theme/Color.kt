@@ -3,7 +3,7 @@ package com.example.ui.theme
 import androidx.compose.ui.graphics.Color
 
 // Light ("Parchment & Emerald")
-val EmeraldPrimary = Color(0xFF0E5A47)
+val EmeraldPrimary = Color(0xFF084C3A)
 val OnEmeraldPrimary = Color(0xFFFFFFFF)
 val EmeraldContainer = Color(0xFFD1ECE3)
 val OnEmeraldContainer = Color(0xFF062C22)
@@ -18,7 +18,7 @@ val OnOchreTertiary = Color(0xFFFFFFFF)
 val OchreContainer = Color(0xFFF9DDD0)
 val OnOchreTertiaryContainer = Color(0xFF341405)
 
-val IvoryBackground = Color(0xFFFAF7F0)
+val IvoryBackground = Color(0xFFFBF7EE)
 val CreamSurface = Color(0xFFFFFDF8)
 val WarmSandSurfaceVariant = Color(0xFFF1EBE0)
 val CharcoalInk = Color(0xFF1B2420)
@@ -44,8 +44,8 @@ val OnChampagneGoldDark = Color(0xFF3A2802)
 val GoldContainerDark = Color(0xFF523C10)
 val OnGoldContainerDark = Color(0xFFFBE5B4)
 
-val ObsidianBackground = Color(0xFF0D1412)
-val NightCardSurface = Color(0xFF141E1B)
+val ObsidianBackground = Color(0xFF081310)
+val NightCardSurface = Color(0xFF101D19)
 val NightCardElevated = Color(0xFF1D2B27)
 val WarmOffWhiteInk = Color(0xFFEFECE4)
 val SilverSageInk = Color(0xFFA8B8B1)
