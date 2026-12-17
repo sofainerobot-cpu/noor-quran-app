@@ -354,6 +354,11 @@ fun QuranAppRoot(
                                     isFriday = isFriday,
                                     isRamadan = isRamadan,
                                     prayerTimes = prayerState.prayerTimes,
+                                    nextPrayerNameAr = prayerState.nextPrayerNameAr,
+                                    nextPrayerNameEn = prayerState.nextPrayerNameEn,
+                                    prayerCountdownFlow = viewModel.prayerCountdownText,
+                                    onOpenPrayerTab = { viewModel.selectTab(MainTab.PRAYER) },
+                                    isVisible = homeVisible,
                                     onSearchQueryChange = { viewModel.updateHomeSearch(it) },
                                     onVoiceSearchQuery = { spoken ->
                                         viewModel.handleVoiceQuery(spoken, fromLibrary = false)

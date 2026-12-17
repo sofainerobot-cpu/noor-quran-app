@@ -95,6 +95,7 @@ import com.example.model.ThematicCatalog
 import com.example.model.ThematicVerseRef
 import com.example.prayer.PrayerTimesResult
 import com.example.ui.components.FridayKahfReminderCard
+import com.example.ui.components.HomePrayerDashboard
 import com.example.ui.components.PremiumButton
 import com.example.ui.components.PremiumButtonStyle
 import com.example.ui.components.PremiumGradientCard
@@ -123,6 +124,11 @@ fun HomeScreen(
     isFriday: Boolean,
     isRamadan: Boolean,
     prayerTimes: PrayerTimesResult?,
+    nextPrayerNameAr: String = "",
+    nextPrayerNameEn: String = "",
+    prayerCountdownFlow: kotlinx.coroutines.flow.StateFlow<String>? = null,
+    onOpenPrayerTab: () -> Unit = {},
+    isVisible: Boolean = true,
     onSearchQueryChange: (String) -> Unit,
     onVoiceSearchQuery: (String) -> Unit,
     onOpenSurah: (surahNumber: Int, ayahNumber: Int) -> Unit,
@@ -255,6 +261,22 @@ fun HomeScreen(
                             )
                         }
                     }
+                }
+            }
+
+            // Prayer dashboard: location, dates, next prayer + countdown, today
+            if (prayerCountdownFlow != null) {
+                item {
+                    HomePrayerDashboard(
+                        prayerTimes = prayerTimes,
+                        nextPrayerNameAr = nextPrayerNameAr,
+                        nextPrayerNameEn = nextPrayerNameEn,
+                        countdownTextFlow = prayerCountdownFlow,
+                        strings = strings,
+                        isArabicUi = isArabicUi,
+                        onOpenPrayerTab = onOpenPrayerTab,
+                        isVisible = isVisible
+                    )
                 }
             }
 
