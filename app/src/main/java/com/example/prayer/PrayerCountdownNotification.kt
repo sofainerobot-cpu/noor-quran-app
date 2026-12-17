@@ -10,6 +10,7 @@ import android.content.pm.PackageManager
 import android.graphics.Color
 import android.os.Build
 import android.os.SystemClock
+import android.util.Log
 import android.view.View
 import android.widget.RemoteViews
 import androidx.core.app.NotificationCompat
@@ -146,8 +147,51 @@ object PrayerCountdownNotification {
                 .setDeleteIntent(deletePending)
                 .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
                 .build()
-            manager.notify(NOTIFICATION_ID, notif)
-        }
+            // Validate the custom RemoteViews actually inflate before
+            // posting. An unsupported view class in a RemoteViews layout
+            // (e.g. a plain <View> divider) makes SystemUI drop the
+            // WHOLE notification silently — the user just sees it gone.
+            // If inflation ever fails again, fall back to a plain
+            // standard notification with the same information instead
+            // of losing the prayer notification entirely.
+            val inflated = runCatching {
+                views.apply(context, null)
+                bigViews.apply(context, null)
+            }.onFailure { Log.e("NoorQuran", "Countdown RemoteViews failed to inflate", it) }
+            if (inflated.isSuccess) {
+                manager.notify(NOTIFICATION_ID, notif)
+            } else {
+                val totalSec = remainingMs / 1000
+                val remainingText = String.format(
+                    java.util.Locale.US, "%02d:%02d:%02d",
+                    totalSec / 3600, (totalSec % 3600) / 60, totalSec % 60
+                )
+                val elapsedText = if (last != null) {
+                    val eSec = ((System.currentTimeMillis() - last.second).coerceAtLeast(0L)) / 1000
+                    "  •  +" + String.format(
+                        java.util.Locale.US, "%02d:%02d:%02d",
+                        eSec / 3600, (eSec % 3600) / 60, eSec % 60
+                    )
+                } else ""
+                val fallback = NotificationCompat.Builder(context, CHANNEL_ID)
+                    .setSmallIcon(R.mipmap.ic_launcher)
+                    .setContentTitle(title)
+                    .setContentText("$label $remainingText$elapsedText")
+                    .setStyle(
+                        NotificationCompat.BigTextStyle()
+                            .bigText("$meta\n$label $remainingText$elapsedText")
+                    )
+                    .setShowWhen(false)
+                    .setOngoing(true)
+                    .setSilent(true)
+                    .setOnlyAlertOnce(true)
+                    .setContentIntent(pending)
+                    .setDeleteIntent(deletePending)
+                    .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+                    .build()
+                manager.notify(NOTIFICATION_ID, fallback)
+            }
+        }.onFailure { Log.e("NoorQuran", "Countdown notification failed to post", it) }
     }
 
     fun cancel(context: Context) {

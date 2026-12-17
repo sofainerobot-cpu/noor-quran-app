@@ -64,7 +64,10 @@
         android:maxLines="1"
         android:textSize="22sp"
         android:textStyle="bold" />
-    <View
+    <!-- RemoteViews only supports a fixed view class list; a plain
+         <View> here made SystemUI fail inflating the WHOLE notification
+         (it disappeared entirely). TextView is supported. -->
+    <TextView
         android:id="@+id/prayer_countdown_elapsed_sep"
         android:layout_width="match_parent"
         android:layout_height="1dp"
