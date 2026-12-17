@@ -10,6 +10,7 @@ import android.content.pm.PackageManager
 import android.graphics.Color
 import android.os.Build
 import android.os.SystemClock
+import android.view.View
 import android.widget.RemoteViews
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
@@ -85,16 +86,12 @@ object PrayerCountdownNotification {
             val hijri = PrayerAlarmStore.hijriLabel(context, isArabicUi)
             val meta = listOf(hijri, city).filter { it.isNotBlank() }.joinToString("  |  ")
             val last = PrayerAlarmStore.lastSlot(context)
-            val elapsedLabel = when {
-                last == null -> ""
-                isArabicUi -> "الوقت المنقضي منذ ${last.first.ar} ${last.first.hhmm}"
-                else -> "Elapsed since ${last.first.en} ${last.first.hhmm}"
-            }
+            // Elapsed timer shows only its +HH:MM:SS value, no label word.
             val remainingMs = (targetEpochMs - System.currentTimeMillis()).coerceAtLeast(0L)
             val label = if (isArabicUi) "الوقت المتبقي" else "Time remaining"
             // Custom layout: label first, live remaining time below it.
             // The system chronometer in the header sat above the label.
-            fun makeViews(layout: Int, big: Boolean = false) = RemoteViews(context.packageName, layout).apply {
+            fun makeViews(layout: Int) = RemoteViews(context.packageName, layout).apply {
                 setTextViewText(R.id.prayer_countdown_title, title)
                 setTextViewText(R.id.prayer_countdown_meta, meta)
                 setTextViewText(R.id.prayer_countdown_label, label)
@@ -107,12 +104,11 @@ object PrayerCountdownNotification {
                         true
                     )
                     setChronometerCountDown(R.id.prayer_countdown_elapsed, false)
+                } else {
+                    // No previous prayer yet: hide the empty elapsed pill.
+                    setViewVisibility(R.id.prayer_countdown_elapsed, View.GONE)
+                    setViewVisibility(R.id.prayer_countdown_elapsed_sep, View.GONE)
                 }
-                setTextViewText(
-                    R.id.prayer_countdown_elapsed_label,
-                    if (big) elapsedLabel
-                    else if (isArabicUi) "المنقضي" else "Elapsed"
-                )
                 setChronometer(
                     R.id.prayer_countdown_time,
                     SystemClock.elapsedRealtime() + remainingMs,
@@ -134,7 +130,7 @@ object PrayerCountdownNotification {
             // Collapsed view height is capped by Android: use the compact
             // layout there so «الوقت المتبقي» + countdown are never cut off.
             val views = makeViews(R.layout.notification_prayer_countdown_collapsed)
-            val bigViews = makeViews(R.layout.notification_prayer_countdown, big = true)
+            val bigViews = makeViews(R.layout.notification_prayer_countdown)
             val notif = NotificationCompat.Builder(context, CHANNEL_ID)
                 .setSmallIcon(R.mipmap.ic_launcher)
                 .setContentTitle(title)

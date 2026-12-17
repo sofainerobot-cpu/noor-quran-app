@@ -64,32 +64,37 @@
         android:maxLines="1"
         android:textSize="22sp"
         android:textStyle="bold" />
+    <View
+        android:id="@+id/prayer_countdown_elapsed_sep"
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:layout_marginTop="7dp"
+        android:layout_marginStart="4dp"
+        android:layout_marginEnd="4dp"
+        android:background="#33C9A227" />
+
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="2dp"
-        android:gravity="end"
+        android:layout_marginTop="7dp"
+        android:gravity="end|center_vertical"
         android:orientation="horizontal">
 
         <Chronometer
             android:id="@+id/prayer_countdown_elapsed"
-            android:lineHeight="26dp"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:background="@drawable/notification_elapsed_pill"
+            android:gravity="center"
             android:includeFontPadding="true"
+            android:lineHeight="26dp"
+            android:maxLines="1"
+            android:paddingStart="12dp"
+            android:paddingEnd="12dp"
+            android:paddingTop="2dp"
+            android:paddingBottom="2dp"
             android:textColor="#B9D8C8"
             android:textSize="15sp"
             android:textStyle="bold" />
-
-        <TextView
-            android:id="@+id/prayer_countdown_elapsed_label"
-            android:lineHeight="24dp"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="8dp"
-            android:includeFontPadding="true"
-            android:maxLines="1"
-            android:textColor="#D7E8DF"
-            android:textSize="13sp" />
     </LinearLayout>
 </LinearLayout>
