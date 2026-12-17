@@ -436,7 +436,8 @@ fun QuranAppRoot(
                                     onPlayAyahRange = { surah, start, end, repeat ->
                                         viewModel.playAyahRange(surah, start, end, repeat)
                                     },
-                                    onOpenVerse = { surah, ayah -> viewModel.openSurah(surah, ayah) }
+                                    onOpenVerse = { surah, ayah -> viewModel.openSurah(surah, ayah) },
+                                    onToggleFavoriteDhikr = { viewModel.toggleFavoriteDhikr(it) }
                                 )
 
                                 MainTab.LIBRARY -> LibraryScreen(

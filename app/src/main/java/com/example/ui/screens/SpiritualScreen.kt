@@ -106,6 +106,22 @@ import com.example.ui.components.RubElHizbBadge
 import com.example.ui.state.AppStrings
 import com.example.ui.theme.AmiriFontFamily
 import com.example.ui.theme.CairoFontFamily
+import com.example.ui.components.NoorChip
+import com.example.ui.components.NoorDivider
+import com.example.ui.components.NoorEyebrow
+import com.example.ui.components.NoorHero
+import com.example.ui.components.NoorListRow
+import com.example.ui.components.NoorPalette
+import com.example.ui.components.NoorProgressRing
+import com.example.ui.components.NoorScreenHeader
+import com.example.ui.components.NoorSectionTitle
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.Nightlight
+import androidx.compose.material.icons.filled.WbSunny
+import androidx.compose.material.icons.filled.Mosque
+import androidx.compose.material.icons.filled.Bedtime
+import androidx.compose.material3.LinearProgressIndicator
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -122,12 +138,19 @@ fun SpiritualScreen(
     onSetTasbihPreset: (Int) -> Unit,
     onPlayAyahRange: (surahNumber: Int, startAyah: Int, endAyah: Int, repeatEach: Int) -> Unit,
     onOpenVerse: (surahNumber: Int, ayahNumber: Int) -> Unit,
+    onToggleFavoriteDhikr: (String) -> Unit = {},
     scrollToTopBus: com.example.ui.components.ScrollToTopBus? = null,
     modifier: Modifier = Modifier
 ) {
     // 0 = Adhkar, 1 = Tasbih, 2 = Ruqyah, 3 = 99 Names, 4 = Prophets
     var selectedSubTab by rememberSaveable { mutableIntStateOf(0) }
-    var selectedAdhkarCategory by remember { mutableStateOf(AdhkarCategory.MORNING) }
+    var selectedAdhkarCategory by remember { mutableStateOf(
+        when (java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)) {
+            in 4..11 -> AdhkarCategory.MORNING
+            in 12..18 -> AdhkarCategory.AFTER_PRAYER
+            in 19..22 -> AdhkarCategory.EVENING
+            else -> AdhkarCategory.SLEEP
+        }) }
     var prophetSearchQuery by remember { mutableStateOf("") }
     var namesSearchQuery by remember { mutableStateOf("") }
 
@@ -192,10 +215,7 @@ fun SpiritualScreen(
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             item {
-                PremiumSectionHeader(
-                    title = screenTitle,
-                    isArabicUi = isArabicUi
-                )
+NoorScreenHeader(screenTitle, if (isArabicUi) "سكينة يومية بتصميم يليق بالذكر" else "Daily serenity, beautifully designed", isArabicUi)
             }
 
             item {
@@ -281,14 +301,66 @@ fun SpiritualScreen(
             when (selectedSubTab) {
                 0 -> {
                     item {
-                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            items(AdhkarCategory.entries, key = { it.name }) { cat ->
-                                FilterChip(
-                                    selected = selectedAdhkarCategory == cat,
-                                    onClick = { selectedAdhkarCategory = cat },
-                                    label = { Text(if (isArabicUi) cat.titleAr else cat.titleEn) },
-                                    modifier = Modifier.testTag("adhkar_cat_${cat.name.lowercase()}")
-                                )
+                        val doneCount = filteredAdhkar.count { (adhkarCounts[it.id] ?: 0) >= it.targetCount }
+                        val sessionProgress = if (filteredAdhkar.isEmpty()) 0f else doneCount.toFloat() / filteredAdhkar.size
+                        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                            NoorHero(Modifier.fillMaxWidth()) {
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        NoorEyebrow(if (isArabicUi) "جلسة الذكر" else "DHIKR SESSION")
+                                        Text(if (isArabicUi) selectedAdhkarCategory.titleAr else selectedAdhkarCategory.titleEn,
+                                            style = MaterialTheme.typography.headlineSmall, fontFamily = AmiriFontFamily,
+                                            fontWeight = FontWeight.ExtraBold, color = Color.White)
+                                        Text(if (isArabicUi) "أتممت $doneCount من ${filteredAdhkar.size} • اضغط على الذكر للعدّ"
+                                             else "Completed $doneCount of ${filteredAdhkar.size} • Tap a dhikr to count",
+                                            style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.82f))
+                                        if (doneCount > 0) {
+                                            Text(if (isArabicUi) "تصفير الجلسة" else "Reset session",
+                                                color = NoorPalette.Champagne, style = MaterialTheme.typography.labelLarge,
+                                                fontWeight = FontWeight.Bold,
+                                                modifier = Modifier.clickable { filteredAdhkar.forEach { onResetDhikr(it.id) } }.padding(vertical = 6.dp))
+                                        }
+                                    }
+                                    NoorProgressRing(sessionProgress, Modifier.size(92.dp), stroke = 9.dp) {
+                                        Text("$doneCount/${filteredAdhkar.size}", color = Color.White, fontWeight = FontWeight.ExtraBold, style = MaterialTheme.typography.titleMedium)
+                                    }
+                                }
+                            }
+                            // 2x2 category tiles, each with its own completion
+                            AdhkarCategory.entries.chunked(2).forEach { pair ->
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    pair.forEach { cat ->
+                                        val catItems = AdhkarData.items.filter { it.category == cat }
+                                        val catDone = catItems.count { (adhkarCounts[it.id] ?: 0) >= it.targetCount }
+                                        val selected = selectedAdhkarCategory == cat
+                                        val icon = when (cat) {
+                                            AdhkarCategory.MORNING -> Icons.Filled.WbSunny
+                                            AdhkarCategory.EVENING -> Icons.Filled.Nightlight
+                                            AdhkarCategory.AFTER_PRAYER -> Icons.Filled.Mosque
+                                            AdhkarCategory.SLEEP -> Icons.Filled.Bedtime
+                                        }
+                                        Column(
+                                            Modifier.weight(1f).clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp, bottomStart = 18.dp, bottomEnd = 18.dp))
+                                                .background(if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
+                                                .clickable { selectedAdhkarCategory = cat }
+                                                .padding(16.dp)
+                                                .testTag("adhkar_cat_${cat.name.lowercase()}"),
+                                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            Icon(icon, null, tint = if (selected) NoorPalette.Champagne else MaterialTheme.colorScheme.primary, modifier = Modifier.size(28.dp))
+                                            Text(if (isArabicUi) cat.titleAr else cat.titleEn, style = MaterialTheme.typography.titleSmall,
+                                                fontWeight = FontWeight.ExtraBold, color = if (selected) Color.White else MaterialTheme.colorScheme.onSurface, maxLines = 2)
+                                            LinearProgressIndicator(
+                                                progress = { if (catItems.isEmpty()) 0f else catDone.toFloat() / catItems.size },
+                                                modifier = Modifier.fillMaxWidth().height(5.dp).clip(CircleShape),
+                                                color = NoorPalette.Champagne,
+                                                trackColor = if (selected) Color.White.copy(alpha = 0.25f) else MaterialTheme.colorScheme.surfaceVariant)
+                                            Text("$catDone/${catItems.size}", style = MaterialTheme.typography.labelSmall,
+                                                color = if (selected) Color.White.copy(alpha = 0.85f) else MaterialTheme.colorScheme.onSurfaceVariant)
+                                        }
+                                    }
+                                    if (pair.size == 1) Spacer(Modifier.weight(1f))
+                                }
                             }
                         }
                     }
@@ -300,7 +372,9 @@ fun SpiritualScreen(
                             currentCount = currentCount,
                             isArabicUi = isArabicUi,
                             onTap = { onTapDhikr(dhikr.id, dhikr.targetCount) },
-                            onReset = { onResetDhikr(dhikr.id) }
+                            onReset = { onResetDhikr(dhikr.id) },
+                            isFavorite = dhikr.id in settings.favoriteAdhkarIds,
+                            onToggleFavorite = { onToggleFavoriteDhikr(dhikr.id) }
                         )
                     }
                 }
@@ -380,11 +454,11 @@ fun SpiritualScreen(
                         )
                     }
 
-                    items(filteredNames, key = { it.number }, contentType = { "name_row" }) { item ->
-                        AllahNameCard(
-                            item = item,
-                            isArabicUi = isArabicUi
-                        )
+                    items(filteredNames.chunked(3), key = { it.first().number }, contentType = { "name_row" }) { trio ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            trio.forEach { item -> Box(Modifier.weight(1f)) { AllahNameCard(item, isArabicUi) } }
+                            repeat(3 - trio.size) { Spacer(Modifier.weight(1f)) }
+                        }
                     }
                 }
 
@@ -744,54 +818,24 @@ private fun RuqyahCard(
 }
 
 @Composable
-private fun AllahNameCard(
-    item: AllahNameItem,
-    isArabicUi: Boolean
-) {
-    PremiumGradientCard(
-        modifier = Modifier
-            .fillMaxWidth()
-            .testTag("name99_card_${item.number}")
+private fun AllahNameCard(item: AllahNameItem, isArabicUi: Boolean) {
+    var expanded by remember { mutableStateOf(false) }
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp, bottomStart = 16.dp, bottomEnd = 16.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
+            .clickable { expanded = !expanded }
+            .padding(12.dp).testTag("name99_card_${item.number}"),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
-            RubElHizbBadge(
-                numberText = if (isArabicUi) QuranCatalog.toArabicDigits(item.number) else item.number.toString(),
-                size = 44.dp
-            )
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = item.arabic,
-                        fontFamily = AmiriFontFamily,
-                        fontSize = 25.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.secondary
-                    )
-                    Text(
-                        text = item.transliteration,
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.primary,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                }
-                Text(
-                    text = if (isArabicUi) item.meaningAr else "${item.meaningEn} — ${item.meaningAr}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
+        Text(if (isArabicUi) QuranCatalog.toArabicDigits(item.number) else item.number.toString(),
+            style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary, fontWeight = FontWeight.Bold)
+        Text(item.arabic, fontFamily = AmiriFontFamily, fontSize = 21.sp, fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.primary, textAlign = TextAlign.Center, maxLines = 1)
+        Text(item.transliteration, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (expanded) Text(if (isArabicUi) item.meaningAr else item.meaningEn,
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurface, textAlign = TextAlign.Center)
     }
 }
 
@@ -801,95 +845,66 @@ private fun DhikrCounterCard(
     currentCount: Int,
     isArabicUi: Boolean,
     onTap: () -> Unit,
-    onReset: () -> Unit
+    onReset: () -> Unit,
+    isFavorite: Boolean = false,
+    onToggleFavorite: () -> Unit = {}
 ) {
     val haptic = LocalHapticFeedback.current
     val isDone = currentCount >= dhikr.targetCount
     val progress = (currentCount.toFloat() / dhikr.targetCount.toFloat()).coerceIn(0f, 1f)
-
-    PremiumGradientCard(
-        isHighlighted = isDone,
-        onClick = {
-            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-            onTap()
-        },
-        modifier = Modifier
-            .fillMaxWidth()
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp, bottomStart = 20.dp, bottomEnd = 20.dp))
+            .background(if (isDone) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface)
             .testTag("dhikr_card_${dhikr.id}")
+            .padding(horizontal = 20.dp, vertical = 18.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onToggleFavorite, modifier = Modifier.size(48.dp).testTag("dhikr_fav_${dhikr.id}")) {
+                Icon(if (isFavorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
+                    if (isArabicUi) "المفضلة" else "Favorite",
+                    tint = if (isFavorite) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Text(if (isDone) (if (isArabicUi) "اكتمل ✓" else "Completed ✓")
+                 else (if (isArabicUi) "يُكرر ${dhikr.targetCount} مرة" else "Repeat ${dhikr.targetCount}×"),
+                style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold,
+                color = if (isDone) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary)
+            if (currentCount > 0) {
+                IconButton(onClick = onReset, modifier = Modifier.size(48.dp)) {
+                    Icon(Icons.Filled.Refresh, if (isArabicUi) "تصفير" else "Reset", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            } else Spacer(Modifier.size(48.dp))
+        }
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+            Text(dhikr.textArabic, fontFamily = AmiriFontFamily, fontSize = 25.sp, lineHeight = 44.sp,
+                textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.fillMaxWidth())
+        }
+        if (!isArabicUi) Text(dhikr.translationEn, style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+        Text(if (isArabicUi) dhikr.virtueAr else dhikr.virtueEn, style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+        // Immersive counter dial: whole dial is the tap target
+        Box(
+            Modifier.size(104.dp).clip(CircleShape)
+                .background(if (isDone) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f))
+                .clickable {
+                    haptic.performHapticFeedback(if (isDone) HapticFeedbackType.LongPress else HapticFeedbackType.TextHandleMove)
+                    if (!isDone) onTap()
+                }
+                .testTag("dhikr_counter_${dhikr.id}"),
+            contentAlignment = Alignment.Center
         ) {
-            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-                Text(
-                    text = dhikr.textArabic,
-                    fontFamily = AmiriFontFamily,
-                    fontSize = 22.sp,
-                    lineHeight = 38.sp,
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
-
-            if (!isArabicUi) {
-                Text(
-                    text = dhikr.translationEn,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = if (isArabicUi) dhikr.virtueAr else dhikr.virtueEn,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.weight(1f)
-                )
-
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    if (currentCount > 0) {
-                        IconButton(onClick = onReset) {
-                            Icon(Icons.Filled.Refresh, contentDescription = "Reset", modifier = Modifier.size(18.dp))
-                        }
-                    }
-
-                    Box(
-                        modifier = Modifier.size(54.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        CircularProgressIndicator(
-                            progress = { progress },
-                            modifier = Modifier.fillMaxSize(),
-                            strokeWidth = 4.dp,
-                            color = if (isDone) Color(0xFF10B981) else MaterialTheme.colorScheme.secondary,
-                            trackColor = MaterialTheme.colorScheme.surfaceVariant
-                        )
-                        if (isDone) {
-                            Icon(
-                                Icons.Filled.CheckCircle,
-                                contentDescription = "Completed",
-                                tint = Color(0xFF10B981),
-                                modifier = Modifier.size(22.dp)
-                            )
-                        } else {
-                            Text(
-                                text = "$currentCount/${dhikr.targetCount}",
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                    }
+            NoorProgressRing(progress, Modifier.fillMaxSize(), stroke = 7.dp) {
+                if (isDone) Icon(Icons.Filled.CheckCircle, "Completed", tint = NoorPalette.Champagne, modifier = Modifier.size(38.dp))
+                else Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("$currentCount", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.primary)
+                    Text(if (isArabicUi) "من ${dhikr.targetCount}" else "of ${dhikr.targetCount}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
+        LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth().height(5.dp).clip(CircleShape),
+            color = MaterialTheme.colorScheme.secondary, trackColor = MaterialTheme.colorScheme.surfaceVariant)
     }
 }
 
