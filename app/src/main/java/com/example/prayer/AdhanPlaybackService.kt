@@ -161,9 +161,11 @@ class AdhanPlaybackService : Service() {
                     getSharedPreferences("adhan_prefs", Context.MODE_PRIVATE)
                         .getString("adhan_voice_id", null)
                 )
-                val resName = "adhan_full_alafasy"
-                val resId = resources.getIdentifier(resName, "raw", packageName)
-                if (resId != 0) android.net.Uri.parse("android.resource://$packageName/$resId") else null
+                // Direct R reference: getIdentifier-only resources are
+                // stripped by R8 resource shrinking (verified in APK).
+                android.net.Uri.parse(
+                    "android.resource://$packageName/" + R.raw.adhan_full_alafasy
+                )
             }.getOrNull()
             val uri = bundled ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
             val mp = MediaPlayer()
