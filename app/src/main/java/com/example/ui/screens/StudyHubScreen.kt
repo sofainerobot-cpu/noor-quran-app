@@ -84,6 +84,14 @@ import com.example.model.TajweedParser
 import com.example.ui.components.PremiumButton
 import com.example.ui.components.PremiumButtonStyle
 import com.example.ui.components.PremiumGradientCard
+import com.example.ui.components.NoorChip
+import com.example.ui.components.NoorHero
+import com.example.ui.components.NoorPalette
+import com.example.ui.components.NoorProgressRing
+import com.example.ui.components.NoorScreenHeader
+import com.example.ui.components.NoorSectionTitle
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import com.example.ui.components.PremiumSectionHeader
 import com.example.ui.components.RubElHizbBadge
 import com.example.ui.state.AppStrings
@@ -129,24 +137,32 @@ fun StudyHubScreen(
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             item {
-                PremiumSectionHeader(
-                    title = when (selectedSubTab) {
+                NoorScreenHeader(
+                    when (selectedSubTab) {
                         0 -> strings.hifzTitle
                         1 -> strings.khatmahTitle
                         2 -> strings.kidsTitle
                         3 -> strings.tajweedLessonsTitle
                         else -> strings.tajweedQuizTitle
                     },
-                    isArabicUi = isArabicUi
-                )
+                    if (isArabicUi) "حفظ وختمة وتجويد بخطوات ثابتة" else "Memorize, complete and recite beautifully", isArabicUi)
             }
 
+            item {
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    NoorChip(strings.hifzTitle, selectedSubTab == 0, { selectedSubTab = 0 }, Modifier.testTag("study_tab_hifz"), Icons.Filled.Psychology)
+                    NoorChip(strings.khatmahTitle, selectedSubTab == 1, { selectedSubTab = 1 }, Modifier.testTag("study_tab_khatmah"), Icons.AutoMirrored.Filled.MenuBook)
+                    NoorChip(strings.kidsTitle, selectedSubTab == 2, { selectedSubTab = 2 }, Modifier.testTag("study_tab_kids"), Icons.Filled.ChildCare)
+                    NoorChip(strings.tajweedLessonsTitle, selectedSubTab == 3, { selectedSubTab = 3 }, Modifier.testTag("study_tab_tajweed"), Icons.Filled.School)
+                    NoorChip(strings.tajweedQuizTitle, selectedSubTab == 4, { selectedSubTab = 4 }, Modifier.testTag("study_tab_quiz"), Icons.Filled.Quiz)
+                }
+            }
             item {
                 PrimaryScrollableTabRow(
                     selectedTabIndex = selectedSubTab,
                     containerColor = Color.Transparent,
                     edgePadding = 0.dp,
-                    modifier = Modifier.clipToBounds()
+                    modifier = Modifier.height(0.dp).clipToBounds()
                 ) {
                     Tab(
                         selected = selectedSubTab == 0,
@@ -160,8 +176,7 @@ fun StudyHubScreen(
                                 overflow = TextOverflow.Ellipsis
                             )
                         },
-                        icon = { Icon(Icons.Filled.Psychology, contentDescription = null, modifier = Modifier.size(18.dp)) },
-                        modifier = Modifier.testTag("study_tab_hifz")
+                        icon = { Icon(Icons.Filled.Psychology, contentDescription = null, modifier = Modifier.size(18.dp)) }
                     )
                     Tab(
                         selected = selectedSubTab == 1,
@@ -175,8 +190,7 @@ fun StudyHubScreen(
                                 overflow = TextOverflow.Ellipsis
                             )
                         },
-                        icon = { Icon(Icons.AutoMirrored.Filled.MenuBook, contentDescription = null, modifier = Modifier.size(18.dp)) },
-                        modifier = Modifier.testTag("study_tab_khatmah")
+                        icon = { Icon(Icons.AutoMirrored.Filled.MenuBook, contentDescription = null, modifier = Modifier.size(18.dp)) }
                     )
                     Tab(
                         selected = selectedSubTab == 2,
@@ -190,8 +204,7 @@ fun StudyHubScreen(
                                 overflow = TextOverflow.Ellipsis
                             )
                         },
-                        icon = { Icon(Icons.Filled.ChildCare, contentDescription = null, modifier = Modifier.size(18.dp)) },
-                        modifier = Modifier.testTag("study_tab_kids")
+                        icon = { Icon(Icons.Filled.ChildCare, contentDescription = null, modifier = Modifier.size(18.dp)) }
                     )
                     Tab(
                         selected = selectedSubTab == 3,
@@ -205,8 +218,7 @@ fun StudyHubScreen(
                                 overflow = TextOverflow.Ellipsis
                             )
                         },
-                        icon = { Icon(Icons.Filled.School, contentDescription = null, modifier = Modifier.size(18.dp)) },
-                        modifier = Modifier.testTag("study_tab_tajweed")
+                        icon = { Icon(Icons.Filled.School, contentDescription = null, modifier = Modifier.size(18.dp)) }
                     )
                     Tab(
                         selected = selectedSubTab == 4,
@@ -220,8 +232,7 @@ fun StudyHubScreen(
                                 overflow = TextOverflow.Ellipsis
                             )
                         },
-                        icon = { Icon(Icons.Filled.Quiz, contentDescription = null, modifier = Modifier.size(18.dp)) },
-                        modifier = Modifier.testTag("study_tab_quiz")
+                        icon = { Icon(Icons.Filled.Quiz, contentDescription = null, modifier = Modifier.size(18.dp)) }
                     )
                 }
             }
@@ -244,12 +255,12 @@ fun StudyHubScreen(
                                         Text(
                                             text = strings.dailyGoalLabel,
                                             style = MaterialTheme.typography.titleMedium,
-                                            fontWeight = FontWeight.Bold
+                                            fontWeight = FontWeight.Bold, color = Color.White
                                         )
                                         Text(
                                             text = if (isArabicUi) "$done من $goal آيات اليوم" else "$done of $goal Ayahs today",
                                             style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            color = Color.White.copy(alpha = 0.85f)
                                         )
                                     }
 
@@ -288,11 +299,7 @@ fun StudyHubScreen(
 
                                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     listOf(3, 5, 10, 15, 20).forEach { target ->
-                                        FilterChip(
-                                            selected = settings.hifzDailyGoal == target,
-                                            onClick = { onSetDailyGoal(target) },
-                                            label = { Text(if (isArabicUi) "$target آيات" else "$target/day") }
-                                        )
+NoorChip(if (isArabicUi) "$target آيات" else "$target/day", settings.hifzDailyGoal == target, { onSetDailyGoal(target) })
                                     }
                                 }
                             }
@@ -300,10 +307,7 @@ fun StudyHubScreen(
                     }
 
                     item {
-                        PremiumSectionHeader(
-                            title = if (isArabicUi) "ابدأ جلسة حفظ" else "Start Hifz Session",
-                            isArabicUi = isArabicUi
-                        )
+NoorSectionTitle(if (isArabicUi) "ابدأ جلسة حفظ" else "Start Hifz Session")
                     }
 
                     item {
@@ -326,10 +330,7 @@ fun StudyHubScreen(
                     }
 
                     item {
-                        PremiumSectionHeader(
-                            title = strings.reviewQueueTitle,
-                            isArabicUi = isArabicUi
-                        )
+NoorSectionTitle(strings.reviewQueueTitle)
                     }
 
                     if (hifzProgress.isEmpty()) {
@@ -414,7 +415,7 @@ fun StudyHubScreen(
                                             Text(
                                                 text = if (isArabicUi) "خطة الختمة (${settings.khatmahTotalDays} يوماً)" else "${settings.khatmahTotalDays}-Day Khatmah Plan",
                                                 style = MaterialTheme.typography.titleMedium,
-                                                fontWeight = FontWeight.ExtraBold
+                                                fontWeight = FontWeight.ExtraBold, color = Color.White
                                             )
                                             Text(
                                                 text = if (isArabicUi) {
@@ -423,7 +424,7 @@ fun StudyHubScreen(
                                                     "Daily Wird: $dailyPages pages • Today: ${settings.khatmahPagesReadToday} pages"
                                                 },
                                                 style = MaterialTheme.typography.bodySmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                color = Color.White.copy(alpha = 0.85f)
                                             )
                                         }
                                         Surface(
@@ -460,12 +461,12 @@ fun StudyHubScreen(
                                                 "Page ${settings.khatmahCurrentPage}/604 (Juz $currentJuz)"
                                             },
                                             style = MaterialTheme.typography.labelLarge,
-                                            color = MaterialTheme.colorScheme.primary
+                                            color = NoorPalette.Champagne
                                         )
                                         Text(
                                             text = if (isArabicUi) "المتبقي: $remainingPages ص" else "$remainingPages left",
                                             style = MaterialTheme.typography.labelMedium,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            color = Color.White.copy(alpha = 0.8f)
                                         )
                                     }
 
@@ -527,16 +528,10 @@ fun StudyHubScreen(
                                     )
                                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                         listOf(7, 15, 30, 60, 90).forEach { days ->
-                                            FilterChip(
-                                                selected = settings.khatmahTotalDays == days,
-                                                onClick = { onSetKhatmahDays(days) },
-                                                label = {
-                                                    Text(
-                                                        if (isArabicUi) "$days يوم (${KhatmahHelper.dailyPagesForPlan(days)} ص/يوم)"
-                                                        else "${days}d (${KhatmahHelper.dailyPagesForPlan(days)}p/day)"
-                                                    )
-                                                }
-                                            )
+NoorChip(
+                                                if (isArabicUi) "$days يوم (${KhatmahHelper.dailyPagesForPlan(days)} ص/يوم)"
+                                                else "${days}d (${KhatmahHelper.dailyPagesForPlan(days)}p/day)",
+                                                settings.khatmahTotalDays == days, { onSetKhatmahDays(days) })
                                         }
                                     }
                                 }
@@ -558,7 +553,7 @@ fun StudyHubScreen(
                                     Text(
                                         text = if (isArabicUi) "رحلة الحافظ الصغير ⭐" else "Little Hafiz Journey ⭐",
                                         style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.ExtraBold
+                                        fontWeight = FontWeight.ExtraBold, color = Color.White
                                     )
                                     Text(
                                         text = if (isArabicUi) {
@@ -567,7 +562,7 @@ fun StudyHubScreen(
                                             "Memorized ${settings.kidsMemorizedSurahs.size} of ${KidsSurahsCatalog.surahs.size} short Surahs"
                                         },
                                         style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        color = Color.White.copy(alpha = 0.85f)
                                     )
                                 }
                                 Surface(
