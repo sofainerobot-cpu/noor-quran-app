@@ -15,7 +15,7 @@ import androidx.room.RoomDatabase
         HifzProgressEntity::class
     ],
     version = 2,
-    exportSchema = false
+    exportSchema = true // schema history in app/schemas, required for safe migrations
 )
 abstract class QuranDatabase : RoomDatabase() {
     abstract fun quranDao(): QuranDao

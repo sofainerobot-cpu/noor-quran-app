@@ -31,7 +31,6 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import retrofit2.HttpException
 import java.io.File
-import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 
 class QuranRepository(
@@ -45,8 +44,26 @@ class QuranRepository(
         .readTimeout(25, TimeUnit.SECONDS)
         .build()
 
-    // Instant in-memory cache keyed by "$surahNumber:$script:$primary:$secondary:$tafsir"
-    private val memorySurahCache = ConcurrentHashMap<String, List<AyahItem>>()
+    // Instant in-memory cache keyed by "$surahNumber:$script:$primary:$secondary:$tafsir".
+    // Bounded LRU: full surahs with translations/tafsir are large, and an
+    // unbounded cache is an OOM risk on low-end phones.
+    private val memorySurahCache = object : LinkedHashMap<String, List<AyahItem>>(8, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, List<AyahItem>>?): Boolean =
+            size > MAX_MEMORY_SURAHS
+    }
+
+    private fun memoryGet(key: String): List<AyahItem>? =
+        synchronized(memorySurahCache) { memorySurahCache[key] }
+
+    private fun memoryPut(key: String, value: List<AyahItem>) {
+        synchronized(memorySurahCache) { memorySurahCache[key] = value }
+    }
+
+    private fun memoryEvictSurah(surahNumber: Int) {
+        synchronized(memorySurahCache) {
+            memorySurahCache.keys.removeAll { it.startsWith("$surahNumber:") }
+        }
+    }
 
     suspend fun syncAndLoadCachedReciters() = withContext(Dispatchers.IO) {
         val localCached = RemoteRecitersSync.loadCachedReciters(context.filesDir)
@@ -116,11 +133,13 @@ class QuranRepository(
         val cacheKey = "$surahNumber:$script:$primary:$secondary:$tafsir"
 
         if (!forceRefresh) {
-            memorySurahCache[cacheKey]?.let { inMem ->
+            memoryGet(cacheKey)?.let { inMem ->
                 return Result.success(inMem)
             }
             val cached = dao.getCachedSurahAyahs(surahNumber, script, primary, secondary, tafsir)
-            if (cached.isNotEmpty()) {
+            // Only a complete surah counts as cached; a partial set (e.g. an
+            // interrupted earlier write) must be re-fetched, not served forever.
+            if (cached.size == QuranCatalog.getSurah(surahNumber).ayahCount) {
                 val cachedWords = dao.getWordsForSurah(surahNumber).groupBy { it.ayahNumber }
                 val mapped = cached.map { entity ->
                     entity.toDomain(
@@ -129,7 +148,7 @@ class QuranRepository(
                         } ?: emptyList()
                     )
                 }
-                memorySurahCache[cacheKey] = mapped
+                memoryPut(cacheKey, mapped)
                 withContext(Dispatchers.Default) {
                     TajweedParser.prewarm(mapped.take(30).map { it.textArabic }, Color(0xFFE7F2EC), darkSurface = true)
                 }
@@ -158,11 +177,13 @@ class QuranRepository(
                 dao.insertAyahs(items.map { it.toEntity(script, primary, secondary, tafsir) })
                 val wordsByAyah = fetchAndCacheWords(surahNumber)
                 val hydrated = items.map { it.copy(words = wordsByAyah[it.numberInSurah] ?: emptyList()) }
-                memorySurahCache[cacheKey] = hydrated
+                memoryPut(cacheKey, hydrated)
                 Result.success(hydrated)
             } else {
                 fallbackOrFailure(surahNumber, Exception("Empty Surah response"))
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             try {
                 val minimalResponse = api.getSurahEditions(surahNumber, "$script,$primary")
@@ -175,9 +196,14 @@ class QuranRepository(
                     tafsir = ""
                 )
                 if (items.isNotEmpty()) {
-                    dao.insertAyahs(items.map { it.toEntity(script, primary, secondary, tafsir) })
+                    // Store under the minimal key only: caching this under the
+                    // full secondary/tafsir key would poison the cache and the
+                    // missing editions would never be fetched again.
+                    dao.insertAyahs(items.map { it.toEntity(script, primary, "", "") })
                     return Result.success(items)
                 }
+            } catch (ce: kotlinx.coroutines.CancellationException) {
+                throw ce
             } catch (_: Exception) {
             }
             fallbackOrFailure(surahNumber, e)
@@ -255,12 +281,13 @@ class QuranRepository(
     }
 
     suspend fun removeOfflineSurah(surahNumber: Int) {
+        memoryEvictSurah(surahNumber)
         dao.removeDownloadedSurah(surahNumber)
         dao.deleteCachedSurah(surahNumber)
     }
 
     suspend fun clearAllDownloads() {
-        memorySurahCache.clear()
+        synchronized(memorySurahCache) { memorySurahCache.clear() }
         dao.clearAllDownloadedMarkers()
         dao.clearAllCachedAyahs()
     }
@@ -695,4 +722,8 @@ class QuranRepository(
         ruku = ruku,
         hasSajda = hasSajda
     )
+
+    private companion object {
+        const val MAX_MEMORY_SURAHS = 4
+    }
 }

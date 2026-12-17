@@ -273,8 +273,10 @@ class AudioRecitationController(
         }
         if (current.isBuffering) return
 
-        if (player.isPlaying) {
-            player.pause()
+        val playing = runCatching { player.isPlaying }.getOrDefault(false)
+        if (playing) {
+            // Guarded: MediaPlayer in error/idle state throws IllegalStateException.
+            runCatching { player.pause() }
             _state.update { it.copy(isPlaying = false) }
             stopProgressTicker()
         } else {
@@ -362,6 +364,7 @@ class AudioRecitationController(
 
     fun stop() {
         playbackGeneration++
+        prepareTimeoutJob?.cancel()
         pauseDelayJob?.cancel()
         stopProgressTicker()
         releasePlayer()
@@ -381,6 +384,7 @@ class AudioRecitationController(
 
     fun release() {
         playbackGeneration++
+        prepareTimeoutJob?.cancel()
         pauseDelayJob?.cancel()
         stopProgressTicker()
         releasePlayer()

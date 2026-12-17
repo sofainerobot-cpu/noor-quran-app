@@ -50,6 +50,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.audio.LocalButtonSoundEnabled
@@ -154,8 +155,10 @@ fun QuranAppRoot(
     val isFriday = remember { viewModel.isFridayMode() }
     val isRamadan = remember { viewModel.isRamadanMode() }
 
-    // Hardware accelerometer shake detector for Random Ayah
-    DisposableEffect(context) {
+    // Hardware accelerometer shake detector for Random Ayah.
+    // Lifecycle-gated: registered only while resumed, so it cannot drain
+    // battery or trigger while the app is backgrounded.
+    LifecycleResumeEffect(context) {
         val sensorManager = context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
         val accelSensor = sensorManager?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
         var lastShakeMs = 0L
@@ -185,7 +188,7 @@ fun QuranAppRoot(
         if (accelSensor != null) {
             sensorManager.registerListener(listener, accelSensor, SensorManager.SENSOR_DELAY_NORMAL)
         }
-        onDispose {
+        onPauseOrDispose {
             sensorManager?.unregisterListener(listener)
         }
     }

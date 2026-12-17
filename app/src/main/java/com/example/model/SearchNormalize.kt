@@ -8,9 +8,14 @@ package com.example.model
  */
 object SearchNormalize {
 
+    // Precompiled once: normalize() runs per search item/keystroke.
+    private val combiningMarks = Regex("\\p{Mn}+")
+    private val nonWord = Regex("[^\\p{L}\\p{N} ]")
+    private val whitespace = Regex("\\s+")
+
     fun normalize(s: String): String {
         val plain = java.text.Normalizer.normalize(s, java.text.Normalizer.Form.NFD)
-            .replace(Regex("\\p{Mn}+"), "")
+            .replace(combiningMarks, "")
         val sb = StringBuilder(plain.length)
         for (ch in plain.lowercase()) {
             when (ch) {
@@ -24,8 +29,8 @@ object SearchNormalize {
                 else -> sb.append(ch)
             }
         }
-        return sb.toString().replace(Regex("[^\\p{L}\\p{N} ]"), " ")
-            .replace(Regex("\\s+"), " ").trim()
+        return sb.toString().replace(nonWord, " ")
+            .replace(whitespace, " ").trim()
     }
 
     /** Partial match of [query] against any of [fields], with and without

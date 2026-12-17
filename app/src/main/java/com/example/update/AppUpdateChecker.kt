@@ -52,6 +52,25 @@ object AppUpdateChecker {
     private const val NOTIFICATION_ID = 7701
     private const val NOTIF_CHANNEL = "app_updates"
 
+    /**
+     * Only GitHub-hosted APKs are ever downloaded/installed, even if
+     * version.json were tampered with. Redirect targets of GitHub release
+     * assets live on the two asset hosts below.
+     */
+    fun isAllowedApkUrl(url: String): Boolean = runCatching {
+        val parsed = URL(url)
+        parsed.protocol == "https" && parsed.host in setOf(
+            "github.com",
+            "objects.githubusercontent.com",
+            "release-assets.githubusercontent.com"
+        )
+    }.getOrDefault(false)
+
+    private fun isPlausibleApk(file: File): Boolean =
+        file.exists() && file.length() > 1_000_000L && runCatching {
+            file.inputStream().use { it.read() == 'P'.code && it.read() == 'K'.code }
+        }.getOrDefault(false)
+
     fun currentVersionCode(context: Context): Long = runCatching {
         val info = context.packageManager.getPackageInfo(context.packageName, 0)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) info.longVersionCode
@@ -78,7 +97,8 @@ object AppUpdateChecker {
         AppUpdateInfo(
             versionCode = code,
             versionName = json.optString("versionName", code.toString()),
-            apkUrl = json.optString("apk", APK_URL).ifBlank { APK_URL },
+            apkUrl = json.optString("apk", APK_URL).ifBlank { APK_URL }
+                .takeIf { isAllowedApkUrl(it) } ?: APK_URL,
             notes = json.optJSONArray("notes")?.let { arr ->
                 List(arr.length()) { arr.optString(it) }.filter { it.isNotBlank() }
             } ?: emptyList(),
@@ -198,8 +218,13 @@ object AppUpdateChecker {
         onProgress: (UpdateDownloadProgress) -> Unit
     ): File = withContext(Dispatchers.IO) {
         val dir = File(context.cacheDir, "updates").apply { mkdirs() }
+        require(isAllowedApkUrl(update.apkUrl)) { "Update URL host is not allowed" }
         val target = File(dir, "noor-quran-${update.versionCode}.apk")
-        if (target.exists() && target.length() > 1_000_000L) {
+        if (target.exists() && !isPlausibleApk(target)) {
+            // Corrupt/truncated cache must not loop install failures forever.
+            target.delete()
+        }
+        if (isPlausibleApk(target)) {
             withContext(Dispatchers.Main) {
                 onProgress(UpdateDownloadProgress(1f, target.length(), target.length(), 0L))
             }
