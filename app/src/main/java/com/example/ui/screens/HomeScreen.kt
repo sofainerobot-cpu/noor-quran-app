@@ -9,6 +9,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -272,30 +273,45 @@ fun HomeScreen(
                     (if (settings.hifzDailyGoal > 0) (settings.hifzCompletedToday.toFloat() / settings.hifzDailyGoal).coerceIn(0f, 1f) else 0f) * 0.25f +
                     (if (settings.readingStreakDays > 0) 1f else 0f) * 0.25f).coerceIn(0f, 1f)
                 Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    // Responsive: ring + five toggles must fit narrow screens
+                    // (~360dp and below) in RTL and LTR without edge clipping.
+                    // Sizes are derived from the actual available width instead
+                    // of fixed 84dp + 5x48dp, which overflowed and cut off the
+                    // «عشاء» circle and the progress ring at the edges.
+                    BoxWithConstraints(Modifier.fillMaxWidth()) {
+                    val ringSize = when {
+                        maxWidth < 340.dp -> 64.dp
+                        maxWidth < 400.dp -> 72.dp
+                        else -> 84.dp
+                    }
+                    val toggleGap = 6.dp
+                    val togglesWidth = maxWidth - ringSize - 16.dp
+                    val toggleSize = ((togglesWidth - toggleGap * 4) / 5).coerceIn(36.dp, 48.dp)
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        NoorProgressRing(worshipProgress, Modifier.size(84.dp)) {
-                            Text("${(worshipProgress * 100).toInt()}%", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.primary)
+                        NoorProgressRing(worshipProgress, Modifier.size(ringSize)) {
+                            Text("${(worshipProgress * 100).toInt()}%", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.primary, maxLines = 1, softWrap = false)
                         }
                         Spacer(Modifier.width(16.dp))
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             NoorSectionTitle(if (isArabicUi) "عبادة اليوم" else "Today's worship",
                                 if (isArabicUi) "اضغط على الصلاة عند أدائها" else "Tap a prayer when performed")
-                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(toggleGap)) {
                                 listOf("فجر" to "Fajr", "ظهر" to "Dhuhr", "عصر" to "Asr", "مغرب" to "Maghrib", "عشاء" to "Isha").forEachIndexed { idx, (ar, en) ->
                                     val done = settings.prayersDoneMaskToday and (1 shl idx) != 0
-                                    Box(Modifier.size(48.dp).clip(CircleShape)
+                                    Box(Modifier.size(toggleSize).clip(CircleShape)
                                         .background(if (done) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant)
                                         .clickable { onTogglePrayerDone(idx) }, contentAlignment = Alignment.Center) {
                                         if (done) Icon(Icons.Filled.Check, if (isArabicUi) ar else en, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(20.dp))
-                                        else Text(if (isArabicUi) ar else en.take(2), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        else Text(if (isArabicUi) ar else en.take(2), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false)
                                     }
                                 }
                             }
                             Text(
                                 if (isArabicUi) "سلسلة القراءة ${settings.readingStreakDays} يوم • الحفظ ${settings.hifzCompletedToday}/${settings.hifzDailyGoal}"
                                 else "Reading streak ${settings.readingStreakDays}d • Hifz ${settings.hifzCompletedToday}/${settings.hifzDailyGoal}",
-                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
+                    }
                     }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         NoorQuickAction(if (isArabicUi) "الصلاة" else "Prayer", Icons.Filled.Explore, onOpenPrayerTab, Modifier.weight(1f))

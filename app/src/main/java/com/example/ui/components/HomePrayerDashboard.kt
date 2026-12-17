@@ -179,8 +179,8 @@ fun HomePrayerDashboard(
                             style = TextStyle(
                                 fontFamily = CairoFontFamily,
                                 fontWeight = FontWeight.ExtraBold,
-                                fontSize = 44.sp,
-                                lineHeight = 50.sp,
+                                fontSize = 40.sp,
+                                lineHeight = 46.sp,
                                 fontFeatureSettings = "tnum"
                             ),
                             color = NoorPalette.Champagne,
@@ -238,6 +238,8 @@ fun HomePrayerDashboard(
                                         androidx.compose.ui.graphics.Color.White.copy(alpha = 0.78f)
                                     },
                                     maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis,
                                     textAlign = TextAlign.Center
                                 )
                                 Text(
@@ -252,6 +254,8 @@ fun HomePrayerDashboard(
                                         androidx.compose.ui.graphics.Color.White
                                     },
                                     maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis,
                                     textAlign = TextAlign.Center
                                 )
                             }
@@ -272,8 +276,8 @@ private fun CountdownText(countdownTextFlow: StateFlow<String>) {
         style = TextStyle(
             fontFamily = CairoFontFamily,
             fontWeight = FontWeight.ExtraBold,
-            fontSize = 44.sp,
-            lineHeight = 50.sp,
+            fontSize = 40.sp,
+            lineHeight = 46.sp,
             fontFeatureSettings = "tnum"
         ),
         color = NoorPalette.Champagne,
