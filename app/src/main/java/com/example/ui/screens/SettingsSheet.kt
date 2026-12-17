@@ -55,6 +55,10 @@ import com.example.model.MushafPageStyle
 import com.example.model.QuranCatalog
 import com.example.model.ReadingMode
 import com.example.ui.state.AppStrings
+import com.example.ui.components.NoorChip
+import com.example.ui.components.NoorHero
+import com.example.ui.components.NoorPalette
+import com.example.ui.components.NoorSectionTitle
 import com.example.ui.theme.AppThemeMode
 import kotlin.math.roundToInt
 
@@ -130,10 +134,14 @@ fun SettingsSheet(
             contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 24.dp)
         ) {
             item {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                // App Language
+                NoorHero {
+                    Text(if (isArabicUi) "نور القرآن" else "Noor Quran", color = NoorPalette.Champagne,
+                        style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold)
+                    Text(if (isArabicUi) "خصّص تجربتك: اللغة والمظهر والقراءة والصوت" else "Make it yours: language, appearance, reading and sound",
+                        color = Color.White.copy(alpha = 0.85f), style = MaterialTheme.typography.bodySmall)
                 }
             }
+            item { NoorSectionTitle(if (isArabicUi) "اللغة والمظهر" else "Language & appearance") }
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(text = strings.languageLabel, style = MaterialTheme.typography.titleSmall)
@@ -143,12 +151,7 @@ fun SettingsSheet(
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     AppLanguage.entries.forEach { lang ->
-                        FilterChip(
-                            selected = settings.appLanguage == lang,
-                            onClick = { onLanguageChange(lang) },
-                            label = { Text(lang.label) },
-                            modifier = Modifier.heightIn(min = 48.dp).testTag("lang_chip_${lang.code}")
-                        )
+                        NoorChip(lang.label, settings.appLanguage == lang, { onLanguageChange(lang) }, Modifier.testTag("lang_chip_${lang.code}"))
                     }
                 }
 
@@ -174,12 +177,7 @@ fun SettingsSheet(
                         AppThemeMode.DARK to (if (isArabicUi) "داكن" else "Dark")
                     )
                     themes.forEach { (mode, label) ->
-                        FilterChip(
-                            selected = settings.themeMode == mode,
-                            onClick = { onThemeModeChange(mode) },
-                            label = { Text(label) },
-                            modifier = Modifier.heightIn(min = 48.dp).testTag("theme_chip_${mode.name.lowercase()}")
-                        )
+                        NoorChip(label, settings.themeMode == mode, { onThemeModeChange(mode) }, Modifier.testTag("theme_chip_${mode.name.lowercase()}"))
                     }
                 }
 
@@ -223,11 +221,7 @@ fun SettingsSheet(
 
                 }
             }
-            item {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                // Mushaf Page Style (Madinah / Indo-Pak)
-                }
-            }
+            item { NoorSectionTitle(if (isArabicUi) "القراءة والمصحف" else "Reading & mushaf") }
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(text = strings.mushafPageStyleLabel, style = MaterialTheme.typography.titleSmall)
@@ -237,12 +231,7 @@ fun SettingsSheet(
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     MushafPageStyle.entries.forEach { style ->
-                        FilterChip(
-                            selected = settings.mushafPageStyle == style,
-                            onClick = { onMushafPageStyleChange(style) },
-                            label = { Text(if (isArabicUi) style.labelAr else style.labelEn) },
-                            modifier = Modifier.testTag("mushaf_style_${style.name.lowercase()}")
-                        )
+                        NoorChip(if (isArabicUi) style.labelAr else style.labelEn, settings.mushafPageStyle == style, { onMushafPageStyleChange(style) }, Modifier.testTag("mushaf_style_${style.name.lowercase()}"))
                     }
                 }
 
@@ -268,12 +257,7 @@ fun SettingsSheet(
                         ReadingMode.TRANSLATION_ONLY to strings.translationOnlyMode
                     )
                     modes.forEach { (mode, label) ->
-                        FilterChip(
-                            selected = settings.readingMode == mode,
-                            onClick = { onReadingModeChange(mode) },
-                            label = { Text(label) },
-                            modifier = Modifier.testTag("reading_mode_${mode.name.lowercase()}")
-                        )
+                        NoorChip(label, settings.readingMode == mode, { onReadingModeChange(mode) }, Modifier.testTag("reading_mode_${mode.name.lowercase()}"))
                     }
                 }
 
@@ -293,12 +277,7 @@ fun SettingsSheet(
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     ArabicScriptStyle.entries.forEach { script ->
-                        FilterChip(
-                            selected = settings.scriptStyle == script,
-                            onClick = { onScriptChange(script) },
-                            label = { Text(if (isArabicUi) script.labelAr else script.labelEn) },
-                            modifier = Modifier.testTag("script_chip_${script.name.lowercase()}")
-                        )
+                        NoorChip(if (isArabicUi) script.labelAr else script.labelEn, settings.scriptStyle == script, { onScriptChange(script) }, Modifier.testTag("script_chip_${script.name.lowercase()}"))
                     }
                 }
 
@@ -312,7 +291,7 @@ fun SettingsSheet(
             }
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                // Font sizes
+                NoorSectionTitle(if (isArabicUi) "حجم الخط" else "Font size")
                 Column {
                     var localArabicSize by remember(settings.arabicFontSizeSp) {
                         mutableFloatStateOf(settings.arabicFontSizeSp)
@@ -363,7 +342,7 @@ fun SettingsSheet(
             }
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                // Show Translation switch
+                NoorSectionTitle(if (isArabicUi) "الترجمة والتفسير" else "Translation & tafsir")
                 }
             }
             item {
@@ -557,7 +536,7 @@ fun SettingsSheet(
             }
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                // Reciter
+                NoorSectionTitle(if (isArabicUi) "الصوت والتلاوة" else "Audio & recitation")
                 val currentReciter = QuranCatalog.getReciter(settings.reciterEdition)
 
                 Column {
@@ -680,6 +659,7 @@ fun SettingsSheet(
                 val scope = rememberCoroutineScope()
                 var checking by remember { mutableStateOf(false) }
                 var updateStatus by remember { mutableStateOf<String?>(null) }
+                NoorSectionTitle(if (isArabicUi) "حول التطبيق" else "About")
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
                         text = if (isArabicUi) "تحديث التطبيق" else "App update",
