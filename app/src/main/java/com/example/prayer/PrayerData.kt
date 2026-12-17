@@ -158,11 +158,23 @@ object PrayerLocationsCatalog {
     }
 
     /**
-     * Offline astronomical approximation (Muslim World League 18°/17°) when device has no internet.
+     * Offline astronomical calculation (NOAA solar approximation) used when
+     * the device has no internet. Uses the same convention the user selected
+     * for the online API: Fajr/Isha angles from [method] (Makkah Isha is a
+     * fixed interval after Maghrib) and the Asr shadow factor from [madhab].
+     * At high latitudes, where the sun never reaches the Fajr/Isha angle, the
+     * angle-based portion-of-night rule is applied instead of clamping.
      */
-    fun computeOfflineFallback(lat: Double, lon: Double, cityLabel: String): PrayerTimesResult {
-        val cal = Calendar.getInstance()
-        val tzHours = TimeZone.getDefault().getOffset(cal.timeInMillis) / 3_600_000.0
+    fun computeOfflineFallback(
+        lat: Double,
+        lon: Double,
+        cityLabel: String,
+        method: PrayerCalculationMethod = PrayerCalculationMethod.MWL,
+        madhab: AsrMadhab = AsrMadhab.STANDARD,
+        calendar: Calendar = Calendar.getInstance()
+    ): PrayerTimesResult {
+        val cal = calendar
+        val tzHours = cal.timeZone.getOffset(cal.timeInMillis) / 3_600_000.0
         val dayOfYear = cal.get(Calendar.DAY_OF_YEAR)
         val gamma = (2.0 * PI / 365.0) * (dayOfYear - 1)
         val eqTime = 229.18 * (0.000075 + 0.001868 * cos(gamma) - 0.032077 * sin(gamma) -
@@ -172,23 +184,40 @@ object PrayerLocationsCatalog {
 
         val dhuhrHours = 12.0 + tzHours - lon / 15.0 - eqTime / 60.0
 
-        fun hourAngle(angleDeg: Double): Double {
+        /** Hours from solar noon for a zenith angle, or null if the sun never reaches it today. */
+        fun hourAngleOrNull(zenithDeg: Double): Double? {
             val latRad = Math.toRadians(lat)
-            val zenithRad = Math.toRadians(angleDeg)
+            val zenithRad = Math.toRadians(zenithDeg)
             val cosHa = (cos(zenithRad) - sin(latRad) * sin(decl)) / (cos(latRad) * cos(decl))
-            val clamped = cosHa.coerceIn(-0.999, 0.999)
-            return Math.toDegrees(acos(clamped)) / 15.0
+            if (cosHa < -1.0 || cosHa > 1.0) return null
+            return Math.toDegrees(acos(cosHa)) / 15.0
         }
 
+        fun hourAngle(zenithDeg: Double): Double =
+            hourAngleOrNull(zenithDeg) ?: (Math.toDegrees(acos(0.999)) / 15.0)
+
         val sunriseDiff = hourAngle(90.833)
-        val fajrDiff = hourAngle(108.0)
-        val ishaDiff = hourAngle(107.0)
-        val asrAlt = atan2(1.0, 1.0 + tan(abs(Math.toRadians(lat) - decl)))
+        val sunriseHours = dhuhrHours - sunriseDiff
+        val maghribHours = dhuhrHours + sunriseDiff + 0.02
+        // Night length for the high-latitude portion-of-night rule.
+        val nightHours = (24.0 - 2.0 * sunriseDiff).coerceAtLeast(0.0)
+
+        val fajrHours = hourAngleOrNull(90.0 + method.fajrAngle)
+            ?.let { dhuhrHours - it }
+            ?: (sunriseHours - (method.fajrAngle / 60.0) * nightHours)
+
+        val ishaHours = method.ishaIntervalMinutes?.let { maghribHours + it / 60.0 }
+            ?: hourAngleOrNull(90.0 + method.ishaAngle)
+                ?.let { dhuhrHours + it }
+            ?: (maghribHours + (method.ishaAngle / 60.0) * nightHours)
+
+        val asrAlt = atan2(1.0, madhab.shadowFactor + tan(abs(Math.toRadians(lat) - decl)))
         val asrZenith = 90.0 - Math.toDegrees(asrAlt)
         val asrDiff = hourAngle(asrZenith)
 
         fun fmt(hours: Double): String {
-            val totalMin = ((hours * 60.0).toInt() % 1440 + 1440) % 1440
+            // Round to the nearest minute instead of truncating.
+            val totalMin = ((kotlin.math.floor(hours * 60.0 + 0.5).toInt()) % 1440 + 1440) % 1440
             val h = totalMin / 60
             val m = totalMin % 60
             return String.format(Locale.US, "%02d:%02d", h, m)
@@ -208,12 +237,12 @@ object PrayerLocationsCatalog {
         )
 
         return PrayerTimesResult(
-            fajr = fmt(dhuhrHours - fajrDiff),
-            sunrise = fmt(dhuhrHours - sunriseDiff),
+            fajr = fmt(fajrHours),
+            sunrise = fmt(sunriseHours),
             dhuhr = fmt(dhuhrHours + 0.03),
             asr = fmt(dhuhrHours + asrDiff),
-            maghrib = fmt(dhuhrHours + sunriseDiff + 0.02),
-            isha = fmt(dhuhrHours + ishaDiff),
+            maghrib = fmt(maghribHours),
+            isha = fmt(ishaHours),
             hijriDateAr = "${hijri.day} ${HijriCalendarHelper.monthNameAr(hijri.month)} ${hijri.year} هـ",
             hijriDateEn = "${hijri.day} ${HijriCalendarHelper.monthNameEn(hijri.month)} ${hijri.year} AH",
             gregorianDate = gDate,

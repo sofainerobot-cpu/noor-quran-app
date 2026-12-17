@@ -847,9 +847,19 @@ class QuranViewModel(application: Application) : AndroidViewModel(application) {
             )
         }
 
+        // Read the persisted calculation convention directly: settings.value
+        // may still be defaults while DataStore loads on app start.
+        val calcSettings = prefs.settingsFlow.first()
+        val calcMethod = calcSettings.prayerCalculationMethod
+        val asrMadhab = calcSettings.asrMadhab
+
         val resolved: PrayerTimesResult = try {
             val tsSec = System.currentTimeMillis() / 1000L
-            val resp = prayerApi.getTimingsByCoords(tsSec, lat, lon)
+            val resp = prayerApi.getTimingsByCoords(
+                tsSec, lat, lon,
+                method = calcMethod.apiMethod,
+                school = asrMadhab.apiSchool
+            )
             val data = resp.data
             val t = data?.timings
             if (t != null) {
@@ -881,10 +891,10 @@ class QuranViewModel(application: Application) : AndroidViewModel(application) {
                     isFromApi = true
                 )
             } else {
-                PrayerLocationsCatalog.computeOfflineFallback(lat, lon, cityLabel)
+                PrayerLocationsCatalog.computeOfflineFallback(lat, lon, cityLabel, calcMethod, asrMadhab)
             }
         } catch (_: Exception) {
-            PrayerLocationsCatalog.computeOfflineFallback(lat, lon, cityLabel)
+            PrayerLocationsCatalog.computeOfflineFallback(lat, lon, cityLabel, calcMethod, asrMadhab)
         }
 
         _prayerState.update { it.copy(isLoading = false, prayerTimes = resolved) }
@@ -910,6 +920,20 @@ class QuranViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private var lastCountdownNotifKey = ""
+
+    fun setPrayerCalculationMethod(method: com.example.prayer.PrayerCalculationMethod) {
+        viewModelScope.launch {
+            prefs.setPrayerCalculationMethod(method)
+            refreshCurrentPrayerTimes()
+        }
+    }
+
+    fun setAsrMadhab(madhab: com.example.prayer.AsrMadhab) {
+        viewModelScope.launch {
+            prefs.setAsrMadhab(madhab)
+            refreshCurrentPrayerTimes()
+        }
+    }
 
     fun setCountdownNotificationEnabled(enabled: Boolean) {
         viewModelScope.launch {

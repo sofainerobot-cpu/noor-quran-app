@@ -26,7 +26,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -42,6 +44,7 @@ import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -83,7 +86,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.local.UserSettings
 import com.example.prayer.CityOption
 import com.example.prayer.HijriCalendarHelper
+import com.example.prayer.AsrMadhab
 import com.example.prayer.LocationAndCompassHelper
+import com.example.prayer.PrayerCalculationMethod
 import com.example.ui.components.PremiumButton
 import com.example.ui.components.PremiumButtonStyle
 import com.example.ui.components.PremiumGradientCard
@@ -116,6 +121,8 @@ fun PrayerScreen(
     onToggleAdhanSound: (Boolean) -> Unit,
     onAdhanVoiceChange: (String) -> Unit,
     onLogTaraweeh: (Int) -> Unit,
+    onCalculationMethodChange: (PrayerCalculationMethod) -> Unit = {},
+    onAsrMadhabChange: (AsrMadhab) -> Unit = {},
     scrollToTopBus: com.example.ui.components.ScrollToTopBus? = null,
     modifier: Modifier = Modifier
 ) {
@@ -375,6 +382,68 @@ fun PrayerScreen(
                                     }
                                 }
                             }
+                        }
+                    }
+                }
+
+
+                // Calculation method & Asr madhab
+                item {
+                    PremiumGradientCard {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text(
+                                text = if (isArabicUi) "طريقة حساب مواقيت الصلاة" else "Prayer calculation method",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold
+                            )
+                            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                items(PrayerCalculationMethod.entries) { method ->
+                                    FilterChip(
+                                        selected = settings.prayerCalculationMethod == method,
+                                        onClick = { onCalculationMethodChange(method) },
+                                        label = {
+                                            Text(
+                                                text = if (isArabicUi) method.labelAr else method.labelEn,
+                                                maxLines = 1
+                                            )
+                                        },
+                                        modifier = Modifier
+                                            .heightIn(min = 48.dp)
+                                            .testTag("prayer_method_${method.name}")
+                                    )
+                                }
+                            }
+                            Text(
+                                text = if (isArabicUi) "مذهب حساب العصر" else "Asr calculation (madhab)",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                AsrMadhab.entries.forEach { madhab ->
+                                    FilterChip(
+                                        selected = settings.asrMadhab == madhab,
+                                        onClick = { onAsrMadhabChange(madhab) },
+                                        label = {
+                                            Text(
+                                                text = if (isArabicUi) madhab.labelAr else madhab.labelEn,
+                                                maxLines = 1
+                                            )
+                                        },
+                                        modifier = Modifier
+                                            .heightIn(min = 48.dp)
+                                            .testTag("asr_madhab_${madhab.name}")
+                                    )
+                                }
+                            }
+                            Text(
+                                text = if (isArabicUi) {
+                                    "تُطبَّق الطريقة والمذهب على المواقيت والأذان، وتعمل دون اتصال أيضًا."
+                                } else {
+                                    "Method and madhab apply to prayer times and adhan, and work offline too."
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
                     }
                 }

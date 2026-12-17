@@ -16,9 +16,13 @@ import com.example.model.AppLanguage
 import com.example.model.ArabicScriptStyle
 import com.example.model.MushafPageStyle
 import com.example.model.ReadingMode
+import com.example.prayer.AsrMadhab
+import com.example.prayer.PrayerCalculationMethod
 import com.example.prayer.PrayerLocationsCatalog
 import com.example.ui.theme.AppThemeMode
+import java.io.IOException
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -70,6 +74,8 @@ data class UserSettings(
     val prayerLatitude: Double = 0.0,
     val prayerLongitude: Double = 0.0,
     val isGpsLocation: Boolean = false,
+    val prayerCalculationMethod: PrayerCalculationMethod = PrayerCalculationMethod.MWL,
+    val asrMadhab: AsrMadhab = AsrMadhab.STANDARD,
     val adhanNotificationsEnabled: Boolean = false,
     val countdownNotificationEnabled: Boolean = false,
     // Ramadan Taraweeh tracker (0..20 rakahs)
@@ -134,6 +140,8 @@ class UserPreferencesRepository(private val context: Context) {
         val PRAYER_LAT = doublePreferencesKey("prayer_lat")
         val PRAYER_LON = doublePreferencesKey("prayer_lon")
         val IS_GPS_LOCATION = booleanPreferencesKey("is_gps_location")
+        val PRAYER_METHOD = stringPreferencesKey("prayer_calculation_method")
+        val ASR_MADHAB = stringPreferencesKey("asr_madhab")
         val ADHAN_NOTIFICATIONS = booleanPreferencesKey("adhan_notifications")
         val COUNTDOWN_NOTIFICATION = booleanPreferencesKey("countdown_notification")
 
@@ -167,7 +175,14 @@ class UserPreferencesRepository(private val context: Context) {
         return 1 shl idx
     }
 
-    val settingsFlow: Flow<UserSettings> = context.dataStore.data.map { prefs ->
+    val settingsFlow: Flow<UserSettings> = context.dataStore.data
+        // A corrupt preferences file must not crash the app: fall back to
+        // empty preferences (defaults) and keep collecting.
+        .catch { e ->
+            if (e is IOException) emit(androidx.datastore.preferences.core.emptyPreferences())
+            else throw e
+        }
+        .map { prefs ->
         val today = todayKey()
         val storedDate = prefs[Keys.HIFZ_LAST_DATE] ?: ""
         val completedToday = if (storedDate == today) (prefs[Keys.HIFZ_COMPLETED_TODAY] ?: 0) else 0
@@ -234,6 +249,8 @@ class UserPreferencesRepository(private val context: Context) {
             prayerLatitude = if (hasSavedLocation) (prefs[Keys.PRAYER_LAT] ?: fallbackCity.latitude) else fallbackCity.latitude,
             prayerLongitude = if (hasSavedLocation) (prefs[Keys.PRAYER_LON] ?: fallbackCity.longitude) else fallbackCity.longitude,
             isGpsLocation = prefs[Keys.IS_GPS_LOCATION] ?: false,
+            prayerCalculationMethod = PrayerCalculationMethod.fromName(prefs[Keys.PRAYER_METHOD]),
+            asrMadhab = AsrMadhab.fromName(prefs[Keys.ASR_MADHAB]),
             adhanNotificationsEnabled = prefs[Keys.ADHAN_NOTIFICATIONS] ?: false,
             countdownNotificationEnabled = prefs[Keys.COUNTDOWN_NOTIFICATION] ?: false,
             taraweehRakahsToday = taraweehToday,
@@ -247,7 +264,7 @@ class UserPreferencesRepository(private val context: Context) {
             khatmahLastDateKey = khatmahDate,
             kidsMemorizedSurahs = kidsSet
         )
-    }
+        }
 
     suspend fun setThemeMode(mode: AppThemeMode) = context.dataStore.edit { it[Keys.THEME_MODE] = mode.name }
     suspend fun setAccentStyle(style: AccentStyle) = context.dataStore.edit { it[Keys.ACCENT_STYLE] = style.name }
@@ -267,6 +284,10 @@ class UserPreferencesRepository(private val context: Context) {
     suspend fun setReciterEdition(editionId: String) = context.dataStore.edit { it[Keys.RECITER_EDITION] = editionId }
     suspend fun setPlaybackSpeed(speed: Float) = context.dataStore.edit { it[Keys.PLAYBACK_SPEED] = speed }
     suspend fun setAutoScrollAudio(enabled: Boolean) = context.dataStore.edit { it[Keys.AUTO_SCROLL_AUDIO] = enabled }
+    suspend fun setPrayerCalculationMethod(method: PrayerCalculationMethod) =
+        context.dataStore.edit { it[Keys.PRAYER_METHOD] = method.name }
+    suspend fun setAsrMadhab(madhab: AsrMadhab) =
+        context.dataStore.edit { it[Keys.ASR_MADHAB] = madhab.name }
 
     suspend fun setPageTurnSound(enabled: Boolean) = context.dataStore.edit { it[Keys.SOUND_PAGE_TURN] = enabled }
     suspend fun setButtonClickSound(enabled: Boolean) = context.dataStore.edit { it[Keys.SOUND_BUTTON_CLICK] = enabled }

@@ -420,7 +420,9 @@ fun QuranAppRoot(
                                     onToggleCountdownNotification = { enabled -> viewModel.setCountdownNotificationEnabled(enabled) },
                                     onToggleAdhanSound = { enabled -> viewModel.setAdhanSound(enabled) },
                                     onAdhanVoiceChange = { voiceId -> viewModel.setAdhanVoice(voiceId) },
-                                    onLogTaraweeh = { rakahs -> viewModel.logTaraweehRakahs(rakahs) }
+                                    onLogTaraweeh = { rakahs -> viewModel.logTaraweehRakahs(rakahs) },
+                                    onCalculationMethodChange = { viewModel.setPrayerCalculationMethod(it) },
+                                    onAsrMadhabChange = { viewModel.setAsrMadhab(it) }
                                 )
 
                                 MainTab.SPIRITUAL -> SpiritualScreen(
