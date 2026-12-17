@@ -367,15 +367,6 @@ fun QuranAppRoot(
                                     },
                                     onOpenSurah = { surah, ayah -> viewModel.openSurah(surah, ayah) },
                                     onOpenSettings = { viewModel.openSettings(true) },
-                                    onCycleTheme = { viewModel.cycleThemeMode() },
-                                    onToggleLanguage = {
-                                        val next = if (settings.appLanguage == AppLanguage.ARABIC) {
-                                            AppLanguage.ENGLISH
-                                        } else {
-                                            AppLanguage.ARABIC
-                                        }
-                                        viewModel.setAppLanguage(next)
-                                    },
                                     onOpenSpiritualTab = { viewModel.selectTab(MainTab.SPIRITUAL) },
                                     onListenSurah = { surahNum -> viewModel.playFromAyah(surahNum, 1) },
                                     onLogTaraweeh = { rakahs -> viewModel.logTaraweehRakahs(rakahs) },

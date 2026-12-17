@@ -1052,16 +1052,6 @@ class QuranViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     // --- Settings updates ---
-    fun cycleThemeMode() {
-        val next = when (settings.value.themeMode) {
-            AppThemeMode.DARK -> AppThemeMode.LIGHT
-            AppThemeMode.LIGHT -> AppThemeMode.SEPIA
-            AppThemeMode.SEPIA -> AppThemeMode.DARK
-            AppThemeMode.SYSTEM -> AppThemeMode.DARK
-        }
-        setThemeMode(next)
-    }
-
     fun setThemeMode(mode: AppThemeMode) = viewModelScope.launch { prefs.setThemeMode(mode) }
     fun setAccentStyle(style: AccentStyle) = viewModelScope.launch { prefs.setAccentStyle(style) }
     fun setMushafPageStyle(style: MushafPageStyle) = viewModelScope.launch { prefs.setMushafPageStyle(style) }

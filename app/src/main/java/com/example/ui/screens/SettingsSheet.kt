@@ -1,6 +1,7 @@
 package com.example.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -144,7 +145,7 @@ fun SettingsSheet(
                             selected = settings.appLanguage == lang,
                             onClick = { onLanguageChange(lang) },
                             label = { Text(lang.label) },
-                            modifier = Modifier.testTag("lang_chip_${lang.code}")
+                            modifier = Modifier.heightIn(min = 48.dp).testTag("lang_chip_${lang.code}")
                         )
                     }
                 }
@@ -165,17 +166,17 @@ fun SettingsSheet(
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     val themes = listOf(
-                        AppThemeMode.SYSTEM to (if (isArabicUi) "تلقائي" else "System"),
+                        AppThemeMode.SYSTEM to (if (isArabicUi) "حسب النظام" else "System default"),
                         AppThemeMode.LIGHT to (if (isArabicUi) "فاتح" else "Light"),
                         AppThemeMode.SEPIA to (if (isArabicUi) "ورق المصحف" else "Sepia"),
-                        AppThemeMode.DARK to (if (isArabicUi) "ليلي" else "Night")
+                        AppThemeMode.DARK to (if (isArabicUi) "داكن" else "Dark")
                     )
                     themes.forEach { (mode, label) ->
                         FilterChip(
                             selected = settings.themeMode == mode,
                             onClick = { onThemeModeChange(mode) },
                             label = { Text(label) },
-                            modifier = Modifier.testTag("theme_chip_${mode.name.lowercase()}")
+                            modifier = Modifier.heightIn(min = 48.dp).testTag("theme_chip_${mode.name.lowercase()}")
                         )
                     }
                 }

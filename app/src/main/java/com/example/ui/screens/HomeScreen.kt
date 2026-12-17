@@ -30,7 +30,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.BookmarkAdded
-import androidx.compose.material.icons.filled.Brightness6
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.ContentCopy
@@ -85,7 +84,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import com.example.R
 import com.example.data.local.UserSettings
-import com.example.model.AppLanguage
 import com.example.model.AyahItem
 import com.example.model.HadithItem
 import com.example.model.JuzMeta
@@ -133,8 +131,6 @@ fun HomeScreen(
     onVoiceSearchQuery: (String) -> Unit,
     onOpenSurah: (surahNumber: Int, ayahNumber: Int) -> Unit,
     onOpenSettings: () -> Unit,
-    onToggleLanguage: () -> Unit,
-    onCycleTheme: () -> Unit,
     onOpenSpiritualTab: () -> Unit,
     onListenSurah: (Int) -> Unit,
     onLogTaraweeh: (Int) -> Unit,
@@ -225,31 +221,6 @@ fun HomeScreen(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        IconButton(
-                            onClick = onCycleTheme,
-                            modifier = Modifier.testTag("home_theme_cycle")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.Brightness6,
-                                contentDescription = strings.themeLabel,
-                                tint = MaterialTheme.colorScheme.secondary
-                            )
-                        }
-                        Surface(
-                            onClick = onToggleLanguage,
-                            shape = RoundedCornerShape(14.dp),
-                            color = MaterialTheme.colorScheme.primaryContainer,
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.45f)),
-                            modifier = Modifier.testTag("home_language_toggle")
-                        ) {
-                            Text(
-                                text = if (settings.appLanguage == AppLanguage.ARABIC) "EN" else "عربي",
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
-                            )
-                        }
                         IconButton(
                             onClick = onOpenSettings,
                             modifier = Modifier.testTag("open_settings_button")
