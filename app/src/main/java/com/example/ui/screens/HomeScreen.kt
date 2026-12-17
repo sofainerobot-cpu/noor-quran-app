@@ -696,7 +696,7 @@ fun HomeScreen(
                                     "${strings.jumpToAyahLabel}: ${meta.nameEnglish} $sNum:$aNum"
                                 },
                                 style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.Bold, color = Color.White
                             )
                             PremiumButton(
                                 text = strings.readNow,

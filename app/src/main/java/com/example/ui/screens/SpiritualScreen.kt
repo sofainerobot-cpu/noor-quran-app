@@ -402,7 +402,7 @@ NoorScreenHeader(screenTitle, if (isArabicUi) "سكينة يومية بتصمي�
                                     "Authentic Quranic verses & Prophetic supplications for Ruqyah with audio recitation"
                                 },
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                                color = Color.White
                             )
                         }
                     }
@@ -443,7 +443,7 @@ NoorScreenHeader(screenTitle, if (isArabicUi) "سكينة يومية بتصمي�
                                 }
                             },
                             singleLine = true,
-                            shape = RoundedCornerShape(16.dp),
+                            shape = RoundedCornerShape(999.dp),
                             colors = OutlinedTextFieldDefaults.colors(
                                 focusedContainerColor = MaterialTheme.colorScheme.surface,
                                 unfocusedContainerColor = MaterialTheme.colorScheme.surface
@@ -477,7 +477,7 @@ NoorScreenHeader(screenTitle, if (isArabicUi) "سكينة يومية بتصمي�
                                 }
                             },
                             singleLine = true,
-                            shape = RoundedCornerShape(16.dp),
+                            shape = RoundedCornerShape(999.dp),
                             colors = OutlinedTextFieldDefaults.colors(
                                 focusedContainerColor = MaterialTheme.colorScheme.surface,
                                 unfocusedContainerColor = MaterialTheme.colorScheme.surface
@@ -530,17 +530,7 @@ private fun TasbihSection(
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items(presets.size, key = { it }) { index ->
                 val preset = presets[index]
-                FilterChip(
-                    selected = index == settings.tasbihPresetIndex,
-                    onClick = { onSetTasbihPreset(index) },
-                    label = {
-                        Text(
-                            text = if (isArabicUi) preset.textAr else preset.transliteration,
-                            fontFamily = if (isArabicUi) AmiriFontFamily else null
-                        )
-                    },
-                    modifier = Modifier.testTag("tasbih_preset_$index")
-                )
+NoorChip(if (isArabicUi) preset.textAr else preset.transliteration, index == settings.tasbihPresetIndex, { onSetTasbihPreset(index) }, Modifier.testTag("tasbih_preset_$index"))
             }
         }
 
@@ -660,12 +650,7 @@ private fun TasbihSection(
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     listOf(33 to "33", 99 to "99", 100 to "100", 0 to "∞").forEach { (tgt, label) ->
-                        FilterChip(
-                            selected = settings.tasbihTarget == tgt,
-                            onClick = { onSetTasbihTarget(tgt) },
-                            label = { Text(label) },
-                            modifier = Modifier.testTag("tasbih_target_$tgt")
-                        )
+NoorChip(label, settings.tasbihTarget == tgt, { onSetTasbihTarget(tgt) }, Modifier.testTag("tasbih_target_$tgt"))
                     }
                 }
 

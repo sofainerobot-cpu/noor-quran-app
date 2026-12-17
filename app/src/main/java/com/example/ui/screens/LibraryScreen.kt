@@ -318,7 +318,7 @@ fun LibraryScreen(
                                                     "${surahMeta.nameEnglish} ($surahNum:$ayahNum)"
                                                 },
                                                 style = MaterialTheme.typography.titleMedium,
-                                                fontWeight = FontWeight.Bold
+                                                fontWeight = FontWeight.Bold, color = Color.White
                                             )
                                         }
                                         Spacer(modifier = Modifier.width(8.dp))

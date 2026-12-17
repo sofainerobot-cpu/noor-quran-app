@@ -649,7 +649,7 @@ private fun HijriCalendarSection(isArabicUi: Boolean) {
                                 "Today: ${todayHijri.day} ${HijriCalendarHelper.monthNameEn(todayHijri.month)} ${todayHijri.year}"
                             },
                             style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = Color.White.copy(alpha = 0.85f)
                         )
                     }
 
@@ -787,12 +787,13 @@ NoorSectionTitle(if (isArabicUi) "المناسبات الإسلامية السن
                         Text(
                             text = if (isArabicUi) ev.titleAr else ev.titleEn,
                             style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.Bold,
+                            color = if (isThisMonth) Color.White else MaterialTheme.colorScheme.onSurface
                         )
                         Text(
                             text = if (isArabicUi) ev.descAr else ev.descEn,
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = if (isThisMonth) Color.White.copy(alpha = 0.85f) else MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
@@ -841,7 +842,8 @@ private fun QiblaCompassCard(
             Text(
                 text = strings.qiblaCompassTitle,
                 style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.Bold,
+                color = if (isFacingQibla) Color.White else MaterialTheme.colorScheme.onSurface
             )
 
             Box(

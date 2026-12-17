@@ -183,7 +183,7 @@ fun ReadingStreakAndResumeCard(
                         },
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.ExtraBold,
-                        color = MaterialTheme.colorScheme.onSurface
+                        color = Color.White
                     )
                 }
             }
@@ -206,7 +206,7 @@ fun ReadingStreakAndResumeCard(
                     },
                     style = MaterialTheme.typography.titleMedium,
                     fontFamily = if (isArabicUi) AmiriFontFamily else CairoFontFamily,
-                    fontWeight = FontWeight.ExtraBold,
+                    fontWeight = FontWeight.ExtraBold, color = Color.White,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -217,7 +217,7 @@ fun ReadingStreakAndResumeCard(
                         "Weekly ring: $completedDaysCount/7 days • Surah ${(surahProgress * 100).toInt()}%"
                     },
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = Color.White.copy(alpha = 0.85f)
                 )
             }
 
@@ -360,7 +360,7 @@ fun FridayKahfReminderCard(
                     "Whoever reads Surah Al-Kahf on Friday will have a light shining between the two Fridays."
                 },
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = Color.White.copy(alpha = 0.88f)
             )
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 PremiumButton(
@@ -442,7 +442,7 @@ fun RamadanCompanionCard(
                         if (countdownInfo.isWaitingForIftar) "Until Iftar" else "Until Suhoor"
                     },
                     style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.primary
+                    color = Color.White.copy(alpha = 0.85f)
                 )
             }
 
