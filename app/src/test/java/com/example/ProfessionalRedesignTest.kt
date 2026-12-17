@@ -1,6 +1,9 @@
 package com.example
 
 import com.example.model.SearchNormalize
+import com.example.data.local.UserSettings
+import com.example.model.AdhkarCategory
+import com.example.model.AdhkarData
 import com.example.prayer.AsrMadhab
 import com.example.prayer.PrayerCalculationMethod
 import com.example.prayer.PrayerLocationsCatalog
@@ -111,6 +114,25 @@ class ProfessionalRedesignTest {
         assertEquals(PrayerCalculationMethod.EGYPTIAN, PrayerCalculationMethod.fromName("EGYPTIAN"))
         assertEquals(AsrMadhab.STANDARD, AsrMadhab.fromName(null))
         assertEquals(AsrMadhab.HANAFI, AsrMadhab.fromName("HANAFI"))
+    }
+
+    @Test
+    fun personalData_defaultsAreEmptyAndSafe() {
+        val settings = UserSettings()
+        assertTrue(settings.searchHistory.isEmpty())
+        assertTrue(settings.favoriteAdhkarIds.isEmpty())
+        assertTrue(settings.recentSurahs.isEmpty())
+        assertEquals(0, settings.prayersDoneMaskToday)
+    }
+
+    @Test
+    fun adhkarCatalog_allCategoriesPresentWithUniqueIdsAndPositiveTargets() {
+        val ids = AdhkarData.items.map { it.id }
+        assertEquals(ids.size, ids.toSet().size)
+        AdhkarCategory.entries.forEach { category ->
+            assertTrue(AdhkarData.items.any { it.category == category })
+        }
+        assertTrue(AdhkarData.items.all { it.targetCount > 0 && it.textArabic.isNotBlank() })
     }
 
     @Test
