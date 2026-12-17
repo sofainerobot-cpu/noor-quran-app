@@ -383,7 +383,8 @@ fun PrayerScreen(
                                             Text(
                                                 text = if (isArabicUi) ar else en,
                                                 style = MaterialTheme.typography.titleSmall,
-                                                fontWeight = if (isNext) FontWeight.ExtraBold else FontWeight.SemiBold
+                                                fontWeight = if (isNext) FontWeight.ExtraBold else FontWeight.SemiBold,
+                                                color = if (isNext) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface
                                             )
                                             }
                                             Text(

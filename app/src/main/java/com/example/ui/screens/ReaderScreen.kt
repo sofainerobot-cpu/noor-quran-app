@@ -193,7 +193,7 @@ fun ReaderScreen(
                 it.numberInSurah == readerState.targetAyahNumber
             }
             if (targetIdx >= 0) {
-                val targetItem = (targetIdx + 1).coerceAtLeast(0)
+                val targetItem = if (readerState.targetAyahNumber <= 1) 0 else (targetIdx + 1).coerceAtLeast(0)
                 val info = listState.layoutInfo
                 val visible = info.visibleItemsInfo.firstOrNull { it.index == targetItem }
                 val viewport = info.viewportEndOffset - info.viewportStartOffset

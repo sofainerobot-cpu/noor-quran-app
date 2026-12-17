@@ -334,7 +334,7 @@ fun LibraryScreen(
                             if (settings.searchHistory.isNotEmpty() && exploreState.query.isEmpty()) {
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                     NoorSectionTitle(if (isArabicUi) "عمليات بحث سابقة" else "Recent searches")
-                                    Text(if (isArabicUi) "مسح" else "Clear", color = MaterialTheme.colorScheme.error,
+                                    Text(if (isArabicUi) "مسح" else "Clear", color = MaterialTheme.colorScheme.error, maxLines = 1, softWrap = false,
                                         style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold,
                                         modifier = Modifier.clickable { onClearSearchHistory() }.padding(8.dp))
                                 }

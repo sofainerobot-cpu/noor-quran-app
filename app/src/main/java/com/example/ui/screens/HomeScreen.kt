@@ -281,13 +281,13 @@ fun HomeScreen(
                             NoorSectionTitle(if (isArabicUi) "عبادة اليوم" else "Today's worship",
                                 if (isArabicUi) "اضغط على الصلاة عند أدائها" else "Tap a prayer when performed")
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                listOf("الفجر" to "Fajr", "الظهر" to "Dhuhr", "العصر" to "Asr", "المغرب" to "Maghrib", "العشاء" to "Isha").forEachIndexed { idx, (ar, en) ->
+                                listOf("فجر" to "Fajr", "ظهر" to "Dhuhr", "عصر" to "Asr", "مغرب" to "Maghrib", "عشاء" to "Isha").forEachIndexed { idx, (ar, en) ->
                                     val done = settings.prayersDoneMaskToday and (1 shl idx) != 0
                                     Box(Modifier.size(48.dp).clip(CircleShape)
                                         .background(if (done) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant)
                                         .clickable { onTogglePrayerDone(idx) }, contentAlignment = Alignment.Center) {
                                         if (done) Icon(Icons.Filled.Check, if (isArabicUi) ar else en, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(20.dp))
-                                        else Text(if (isArabicUi) ar.take(2) else en.take(2), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        else Text(if (isArabicUi) ar else en.take(2), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
                                 }
                             }
