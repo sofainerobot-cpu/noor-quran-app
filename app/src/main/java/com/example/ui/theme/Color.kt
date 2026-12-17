@@ -8,7 +8,7 @@ val OnEmeraldPrimary = Color(0xFFFFFFFF)
 val EmeraldContainer = Color(0xFFD1ECE3)
 val OnEmeraldContainer = Color(0xFF062C22)
 
-val BrassGoldSecondary = Color(0xFFB68A35)
+val BrassGoldSecondary = Color(0xFF7F5E16) // darkened: #B68A35 failed contrast as text/fill on ivory
 val OnBrassGoldSecondary = Color(0xFFFFFFFF)
 val BrassGoldContainer = Color(0xFFF6E7C4)
 val OnBrassGoldContainer = Color(0xFF3A2906)

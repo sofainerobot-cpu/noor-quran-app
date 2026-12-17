@@ -92,6 +92,11 @@ shrinking in the shipped build; lazy lists; splash 2 s auto-open.
   large live countdown, today's five prayers (next highlighted), tap opens the
   Prayer tab. Reuses existing prayer state; countdown collection is isolated so
   the rest of Home does not recompose every second.
+- **Home/Settings cleanup**: language (Arabic/English) and appearance
+  (System default / Light / Sepia / Dark) live in Settings only; the Home
+  theme-cycle and language-toggle buttons were removed so Home stays focused.
+  Preferences persist in DataStore and apply app-wide, including notification
+  language.
 - **Design tokens**: shared spacing/radius tokens; dashboard uses theme colors
   only (emerald/gold/beige, light + dark), 48dp touch targets, semantics labels.
 - **Prayer calculation choice**: calculation method (MWL, ISNA, Egyptian,

@@ -154,6 +154,7 @@ fun PrayerLocationPickerSheet(
     val placeLabel = if (isArabicUi) labels?.get(1) ?: "" else labels?.get(3) ?: ""
 
     ModalBottomSheet(
+        dragHandle = null,
         onDismissRequest = { /* only the close button dismisses */ },
         sheetState = sheetState,
         properties = ModalBottomSheetProperties(

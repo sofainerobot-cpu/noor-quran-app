@@ -91,12 +91,36 @@ fun SettingsSheet(
     var showReciterSheet by remember { mutableStateOf(false) }
 
     ModalBottomSheet(
+        dragHandle = null,
         onDismissRequest = { /* only the close button dismisses */ },
         sheetState = sheetState,
         properties = ModalBottomSheetProperties(
             shouldDismissOnBackPress = false
         )
     ) {
+        // Sticky header: «إغلاق» must stay visible however deep the user
+        // scrolls — it is the only exit (swipe/back/outside are disabled).
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = strings.settingsTitle,
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold
+            )
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier
+                    .heightIn(min = 48.dp)
+                    .testTag("settings_close_button")
+            ) {
+                Text(strings.close)
+            }
+        }
         LazyColumn(
             modifier = Modifier
                 .fillMaxWidth()
@@ -105,28 +129,6 @@ fun SettingsSheet(
             verticalArrangement = Arrangement.spacedBy(16.dp),
             contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 24.dp)
         ) {
-            item {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = strings.settingsTitle,
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold
-                    )
-                    TextButton(
-                        onClick = onDismiss,
-                        modifier = Modifier.testTag("settings_close_button")
-                    ) {
-                        Text(strings.close)
-                    }
-                }
-
-                }
-            }
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 // App Language

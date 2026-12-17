@@ -903,6 +903,9 @@ class QuranViewModel(application: Application) : AndroidViewModel(application) {
         // Persist for receivers, then (re)arm everything from stored
         // state so alarms/countdown survive process death and reboot.
         com.example.prayer.PrayerAlarmStore.saveTimes(getApplication(), resolved)
+        com.example.prayer.PrayerAlarmStore.saveCalculation(
+            getApplication(), lat, lon, calcMethod, asrMadhab
+        )
         // Read persisted settings directly: settings.value may still be
         // the initial (all-off) value while DataStore loads, which used
         // to silently skip scheduling the adhan on app start.

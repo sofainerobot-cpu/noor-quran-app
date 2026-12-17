@@ -90,6 +90,7 @@ fun ReciterPickerSheet(
     }
 
     ModalBottomSheet(
+        dragHandle = null,
         onDismissRequest = { /* only the close button dismisses */ },
         sheetState = sheetState,
         properties = ModalBottomSheetProperties(

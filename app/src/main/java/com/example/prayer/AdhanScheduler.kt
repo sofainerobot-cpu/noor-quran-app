@@ -46,10 +46,22 @@ object AdhanScheduler {
         }
     }
 
-    /** Called by the receiver when a prayer fires: same prayer, tomorrow. */
+    /** Called by the receiver when a prayer fires: same prayer, tomorrow,
+     *  at tomorrow's calculated time (not today's clock time repeated). */
     fun rescheduleTomorrow(context: Context, fired: Intent) {
         val id = fired.getIntExtra(AdhanReceiver.EXTRA_NOTIF_ID, -1)
-        val time = fired.getStringExtra(AdhanReceiver.EXTRA_PRAYER_TIME) ?: return
+        var time = fired.getStringExtra(AdhanReceiver.EXTRA_PRAYER_TIME) ?: return
+        val tomorrow = Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, 1) }
+        PrayerAlarmStore.computeForDate(context, tomorrow)?.let { t ->
+            time = when (id) {
+                201 -> t.fajr
+                202 -> t.dhuhr
+                203 -> t.asr
+                204 -> t.maghrib
+                205 -> t.isha
+                else -> time
+            }
+        }
         if (id < 0) return
         val parts = time.split(":")
         if (parts.size < 2) return

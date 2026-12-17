@@ -56,7 +56,7 @@ private fun buildLightColors(accentStyle: AccentStyle, sepia: Boolean): ColorSch
         )
 
         AccentStyle.GOLD -> lightColorScheme(
-            primary = Color(0xFF9E721D),
+            primary = Color(0xFF7F5E16),
             onPrimary = Color.White,
             primaryContainer = Color(0xFFF6E7C4),
             onPrimaryContainer = Color(0xFF3A2906),

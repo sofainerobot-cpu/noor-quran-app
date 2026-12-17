@@ -16,6 +16,60 @@ object PrayerAlarmStore {
 
     data class Slot(val id: Int, val ar: String, val en: String, val hhmm: String, val isAdhan: Boolean)
 
+    private fun todayKey(cal: Calendar = Calendar.getInstance()): String =
+        "%04d-%02d-%02d".format(
+            cal.get(Calendar.YEAR), cal.get(Calendar.MONTH) + 1, cal.get(Calendar.DAY_OF_MONTH)
+        )
+
+    /** Persist where/how times are calculated so receivers can recompute
+     *  fresh times for a new day without the app being opened. */
+    fun saveCalculation(
+        context: Context,
+        latitude: Double,
+        longitude: Double,
+        method: PrayerCalculationMethod,
+        madhab: AsrMadhab
+    ) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putFloat("calc_lat", latitude.toFloat())
+            .putFloat("calc_lon", longitude.toFloat())
+            .putString("calc_method", method.name)
+            .putString("calc_madhab", madhab.name)
+            .apply()
+    }
+
+    private fun storedCalculation(context: Context): Triple<Double, Double, Pair<PrayerCalculationMethod, AsrMadhab>>? {
+        val p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        if (!p.contains("calc_lat") || !p.contains("calc_lon")) return null
+        val lat = p.getFloat("calc_lat", 0f).toDouble()
+        val lon = p.getFloat("calc_lon", 0f).toDouble()
+        if (lat == 0.0 && lon == 0.0) return null
+        return Triple(
+            lat, lon,
+            PrayerCalculationMethod.fromName(p.getString("calc_method", null)) to
+                AsrMadhab.fromName(p.getString("calc_madhab", null))
+        )
+    }
+
+    /** Offline times for [calendar]'s date from stored calculation inputs, or null. */
+    fun computeForDate(context: Context, calendar: Calendar): PrayerTimesResult? {
+        val (lat, lon, convention) = storedCalculation(context) ?: return null
+        return PrayerLocationsCatalog.computeOfflineFallback(
+            lat, lon, cityLabel(context), convention.first, convention.second, calendar
+        )
+    }
+
+    /**
+     * If stored times belong to a previous day, recompute today's offline
+     * and store them. Without this, alarms/countdown re-armed yesterday's
+     * clock times forever when the app was not opened (drift, DST, travel).
+     */
+    fun recomputeIfStale(context: Context) {
+        val p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        if (p.getString("times_date", "") == todayKey()) return
+        computeForDate(context, Calendar.getInstance())?.let { saveTimes(context, it) }
+    }
+
     fun saveTimes(context: Context, result: PrayerTimesResult) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             .putString("time_fajr", result.fajr)
@@ -27,6 +81,7 @@ object PrayerAlarmStore {
             .putString("city_label", result.cityLabel)
             .putString("hijri_ar", result.hijriDateAr)
             .putString("hijri_en", result.hijriDateEn)
+            .putString("times_date", todayKey())
             .apply()
     }
 
@@ -51,9 +106,10 @@ object PrayerAlarmStore {
             .getString("city_label", "").orEmpty()
 
     fun hijriLabel(context: Context, arabic: Boolean): String {
-        val stored = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .getString(if (arabic) "hijri_ar" else "hijri_en", "").orEmpty()
-        if (stored.isNotBlank()) return stored
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val stored = prefs.getString(if (arabic) "hijri_ar" else "hijri_en", "").orEmpty()
+        // Stored Hijri label is only valid for the day it was saved.
+        if (stored.isNotBlank() && prefs.getString("times_date", "") == todayKey()) return stored
             .replace("الاربعاء", "الأربعاء")
             .replace("الاثنين", "الإثنين")
         val cal = Calendar.getInstance()
@@ -114,6 +170,7 @@ object PrayerAlarmStore {
 
     /** Rebuild everything from stored state: adhan alarms + countdown. */
     fun restoreAll(context: Context) {
+        recomputeIfStale(context)
         val all = slots(context)
         if (all.isEmpty()) return
         if (adhanEnabled(context)) {
