@@ -699,9 +699,9 @@ private fun DrawScope.drawMushafLayer(t: Float) {
                 start = Offset(cx + side * pageW, spineY - pageH),
                 end = Offset(cx, spineY)
             ),
-            alpha = a
+            alpha = a * smooth(t, 0.20f, 0.42f)
         )
-        drawPath(page, GoldMid.copy(alpha = a), style = Stroke(2f * dp))
+        drawPath(page, GoldMid.copy(alpha = a * smooth(t, 0.20f, 0.42f)), style = Stroke(2f * dp))
         // Inner gilt frame.
         if (g.open > 0.35f) {
             val frame = pagePath(g, side, inset = 11f * dp, lift = 0f)
@@ -905,29 +905,32 @@ private fun SplashNameLayer(isArabicUi: Boolean, progress: () -> Float) {
                     val reveal = smooth(progress(), 0.60f, 0.87f)
                     if (reveal > 0f) {
                         // Golden illumination bloom behind the name.
-                        drawRect(
+                        drawCircle(
                             brush = Brush.radialGradient(
                                 colors = listOf(
                                     GoldBright.copy(alpha = 0.20f * reveal),
-                                    GoldMid.copy(alpha = 0.12f * reveal),
+                                    GoldMid.copy(alpha = 0.10f * reveal),
                                     Color.Transparent
                                 ),
                                 center = Offset(size.width / 2f, size.height / 2f),
                                 radius = size.width * 0.62f
-                            )
+                            ),
+                            radius = size.width * 0.62f,
+                            center = Offset(size.width / 2f, size.height / 2f)
                         )
                         // Soft light sweep crossing the name as it appears.
                         val sweepX = size.width * (reveal * 1.5f - 0.25f)
-                        drawRect(
-                            brush = Brush.linearGradient(
+                        drawCircle(
+                            brush = Brush.radialGradient(
                                 colors = listOf(
-                                    Color.Transparent,
-                                    GoldBright.copy(alpha = 0.20f * reveal),
+                                    GoldBright.copy(alpha = 0.16f * reveal),
                                     Color.Transparent
                                 ),
-                                start = Offset(sweepX - size.width * 0.22f, 0f),
-                                end = Offset(sweepX + size.width * 0.22f, size.height)
-                            )
+                                center = Offset(sweepX, size.height / 2f),
+                                radius = size.width * 0.30f
+                            ),
+                            radius = size.width * 0.30f,
+                            center = Offset(sweepX, size.height / 2f)
                         )
                     }
                 }
