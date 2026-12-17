@@ -65,16 +65,19 @@ private data class SplashParticle(
 
 /**
  * Animated splash overlay expressing «نور القرآن | Noor Quran»:
- * a glowing open Mushaf with upward light rays, rising golden particles,
- * and calligraphy title reveal. Lasts <= 1.45s total and can be skipped anytime by tap.
+ * a closed emerald Mushaf on its rehal opens gradually, golden light
+ * glows from the pages, spreads to fill the screen, then the overlay
+ * fades into Home. Total <= 2s (same as before); the animation never
+ * blocks entry. [previewProgress] freezes a stage for screenshot tests.
  */
 @Composable
 fun NoorQuranSplashOverlay(
     isArabicUi: Boolean,
     onDismiss: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    previewProgress: Float? = null
 ) {
-    val progress = remember { Animatable(0f) }
+    val progress = remember { Animatable(previewProgress ?: 0f) }
     val overlayAlpha = remember { Animatable(1f) }
 
     val particles = remember {
@@ -91,10 +94,11 @@ fun NoorQuranSplashOverlay(
     }
 
     LaunchedEffect(Unit) {
+        if (previewProgress != null) return@LaunchedEffect
         val animJob = launch {
             progress.animateTo(
                 targetValue = 1f,
-                animationSpec = tween(durationMillis = 900, easing = FastOutSlowInEasing)
+                animationSpec = tween(durationMillis = 1450, easing = FastOutSlowInEasing)
             )
         }
         delay(1700L)
@@ -127,6 +131,12 @@ fun NoorQuranSplashOverlay(
     ) {
         Canvas(modifier = Modifier.fillMaxSize()) {
             val t = progress.value
+            fun smooth(a: Float, b: Float): Float {
+                val x = ((t - a) / (b - a)).coerceIn(0f, 1f)
+                return x * x * (3f - 2f * x)
+            }
+            val open = smooth(0.10f, 0.62f)          // mushaf opening
+            val glow = smooth(0.45f, 1.0f)           // golden light spreading
             val cx = size.width / 2f
             val bookY = size.height * 0.46f
             val goldBright = Color(0xFFF6D988)
@@ -137,22 +147,22 @@ fun NoorQuranSplashOverlay(
             drawCircle(
                 brush = Brush.radialGradient(
                     colors = listOf(
-                        goldBright.copy(alpha = 0.28f * (0.4f + 0.6f * t)),
+                        goldBright.copy(alpha = 0.28f * glow),
                         emeraldGlow.copy(alpha = 0.14f),
                         Color.Transparent
                     ),
                     center = Offset(cx, bookY - 24.dp.toPx()),
-                    radius = size.minDimension * 0.56f
+                    radius = size.minDimension * (0.30f + 0.85f * glow)
                 ),
                 center = Offset(cx, bookY - 24.dp.toPx()),
-                radius = size.minDimension * 0.56f
+                radius = size.minDimension * (0.30f + 0.85f * glow)
             )
 
             // 7 volumetric upward light rays emerging from the open pages
             val rayCount = 7
             for (i in 0 until rayCount) {
                 val frac = (i - (rayCount - 1) / 2f) / 3f
-                val spreadX = frac * size.width * 0.42f * (0.5f + 0.5f * t)
+                val spreadX = frac * size.width * 0.42f * (0.3f + 0.7f * glow)
                 val topY = bookY - size.height * (0.28f + 0.12f * t)
                 val halfWidth = 22.dp.toPx() + (1f - kotlin.math.abs(frac)) * 18.dp.toPx()
 
@@ -167,8 +177,8 @@ fun NoorQuranSplashOverlay(
                     brush = Brush.verticalGradient(
                         colors = listOf(
                             Color.Transparent,
-                            goldBright.copy(alpha = 0.15f * (0.3f + 0.7f * t)),
-                            goldBright.copy(alpha = 0.28f * (0.4f + 0.6f * t))
+                            goldBright.copy(alpha = 0.15f * glow),
+                            goldBright.copy(alpha = 0.28f * glow)
                         ),
                         startY = topY,
                         endY = bookY
@@ -176,8 +186,8 @@ fun NoorQuranSplashOverlay(
                 )
             }
 
-            // Open Mushaf left & right illuminated curved pages
-            val pageW = 118.dp.toPx()
+            // Mushaf pages: narrow while closed, widening as it opens.
+            val pageW = 118.dp.toPx() * (0.22f + 0.78f * open)
             val pageH = 88.dp.toPx()
             val spineY = bookY + 12.dp.toPx()
 
@@ -196,13 +206,43 @@ fun NoorQuranSplashOverlay(
                 close()
             }
 
+            // Closed emerald cover (gold-tooled) that swings away as the
+            // mushaf opens; fully gone once the pages are revealed.
+            if (open < 0.98f) {
+                val coverW = 118.dp.toPx() * (1f - 0.55f * open)
+                val coverTop = spineY - pageH * 1.22f
+                val coverH = pageH * 1.38f
+                val coverAlpha = 1f - open
+                drawRoundRect(
+                    brush = Brush.linearGradient(listOf(Color(0xFF0E5A47), Color(0xFF06382A))),
+                    topLeft = Offset(cx - coverW / 2f, coverTop),
+                    size = androidx.compose.ui.geometry.Size(coverW, coverH),
+                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(14.dp.toPx()),
+                    alpha = coverAlpha
+                )
+                drawRoundRect(
+                    color = goldMid.copy(alpha = 0.9f * coverAlpha),
+                    topLeft = Offset(cx - coverW / 2f + 8.dp.toPx(), coverTop + 8.dp.toPx()),
+                    size = androidx.compose.ui.geometry.Size(coverW - 16.dp.toPx(), coverH - 16.dp.toPx()),
+                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(10.dp.toPx()),
+                    style = Stroke(width = 1.6.dp.toPx())
+                )
+                drawLine(
+                    color = goldBright.copy(alpha = coverAlpha),
+                    start = Offset(cx, coverTop + 14.dp.toPx()),
+                    end = Offset(cx, coverTop + coverH - 14.dp.toPx()),
+                    strokeWidth = 2.dp.toPx(), cap = StrokeCap.Round
+                )
+            }
             drawPath(
                 leftPage,
-                brush = Brush.linearGradient(listOf(Color(0xFFFAF1DA), Color(0xFFE7D3A3)))
+                brush = Brush.linearGradient(listOf(Color(0xFFFAF1DA), Color(0xFFE7D3A3))),
+                alpha = 0.25f + 0.75f * open
             )
             drawPath(
                 rightPage,
-                brush = Brush.linearGradient(listOf(Color(0xFFE7D3A3), Color(0xFFFAF1DA)))
+                brush = Brush.linearGradient(listOf(Color(0xFFE7D3A3), Color(0xFFFAF1DA))),
+                alpha = 0.25f + 0.75f * open
             )
             drawPath(leftPage, color = goldMid, style = Stroke(width = 2.dp.toPx()))
             drawPath(rightPage, color = goldMid, style = Stroke(width = 2.dp.toPx()))
@@ -282,6 +322,22 @@ fun NoorQuranSplashOverlay(
             drawLine(wood, Offset(cx - pageW * 0.85f, standBottom + 4.dp.toPx()), Offset(cx + pageW * 0.85f, standBottom + 4.dp.toPx()), strokeWidth = 7.dp.toPx(), cap = StrokeCap.Round)
             drawCircle(color = goldMid, radius = 5.dp.toPx(), center = Offset(cx, (standTop + standBottom) / 2f))
 
+            // Golden light spreading to fill the screen before the fade
+            if (glow > 0.55f) {
+                val wash = (glow - 0.55f) / 0.45f
+                drawRect(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            goldBright.copy(alpha = 0.34f * wash),
+                            goldMid.copy(alpha = 0.16f * wash),
+                            Color.Transparent
+                        ),
+                        center = Offset(cx, bookY),
+                        radius = size.maxDimension * (0.35f + 0.75f * wash)
+                    )
+                )
+            }
+
             // Rising golden light particles
             particles.forEach { p ->
                 val rise = t * p.speed
@@ -309,7 +365,7 @@ fun NoorQuranSplashOverlay(
                 .align(Alignment.Center)
                 .padding(top = 185.dp, start = 24.dp, end = 24.dp)
                 .graphicsLayer {
-                    val titleAlpha = ((progress.value - 0.15f) / 0.45f).coerceIn(0f, 1f)
+                    val titleAlpha = ((progress.value - 0.45f) / 0.35f).coerceIn(0f, 1f)
                     val titleScale = 0.90f + 0.10f * titleAlpha
                     alpha = titleAlpha
                     scaleX = titleScale
@@ -319,19 +375,11 @@ fun NoorQuranSplashOverlay(
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Text(
-                text = "نور القرآن",
-                fontFamily = AmiriFontFamily,
+                text = if (isArabicUi) "نور القرآن" else "Noor Quran",
+                fontFamily = if (isArabicUi) AmiriFontFamily else CairoFontFamily,
                 fontSize = 40.sp,
                 fontWeight = FontWeight.Bold,
                 color = Color(0xFFF6D988)
-            )
-            Text(
-                text = "Noor Quran",
-                fontFamily = CairoFontFamily,
-                fontSize = 18.sp,
-                fontWeight = FontWeight.SemiBold,
-                letterSpacing = 1.6.sp,
-                color = Color(0xFFDCEDE6)
             )
         }
     }
