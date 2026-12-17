@@ -1,9 +1,16 @@
 package com.example
 
+import android.Manifest
+import android.app.Application
+import android.app.NotificationManager
 import android.content.Context
 import android.widget.RemoteViews
 import androidx.test.core.app.ApplicationProvider
+import com.example.prayer.PrayerAlarmStore
+import com.example.prayer.PrayerCountdownNotification
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
+import org.robolectric.Shadows.shadowOf
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -69,5 +76,37 @@ class PrayerNotificationLayoutTest {
             assertTrue(root.findViewById<android.view.View>(
                 R.id.prayer_countdown_elapsed) != null)
         }
+    }
+
+    @Test
+    fun appOpenRestore_postsCountdownNotification() {
+        // The exact path that failed on the user's phone: opening the
+        // app calls restoreAll() -> refreshCountdown() -> show().
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        shadowOf(context as Application)
+            .grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        context.getSharedPreferences("adhan_prefs", Context.MODE_PRIVATE).edit()
+            .putBoolean("countdown_notification_enabled", true)
+            .putBoolean("is_arabic_ui", true)
+            .putString("time_fajr", "05:30")
+            .putString("time_sunrise", "06:50")
+            .putString("time_dhuhr", "12:45")
+            .putString("time_asr", "15:30")
+            .putString("time_maghrib", "18:10")
+            .putString("time_isha", "19:40")
+            .putString("city_label", "بغلية / Baghlia")
+            .commit()
+
+        PrayerAlarmStore.restoreAll(context)
+
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE)
+            as NotificationManager
+        val posted = shadowOf(manager)
+            .getNotification(PrayerCountdownNotification.NOTIFICATION_ID)
+        assertNotNull("Prayer countdown notification was not posted", posted)
+        // Both custom views must inflate (this is what SystemUI does;
+        // failure here is what made the notification disappear).
+        assertNotNull(posted.contentView?.apply(context, null))
+        assertNotNull(posted.bigContentView?.apply(context, null))
     }
 }
