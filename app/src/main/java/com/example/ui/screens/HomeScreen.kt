@@ -134,7 +134,8 @@ fun HomeScreen(
     onLogTaraweeh: (Int) -> Unit,
     onTriggerRandomAyah: () -> Unit,
     scrollToTopBus: com.example.ui.components.ScrollToTopBus? = null,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    remoteConfig: com.example.admin.AppRemoteConfig = com.example.admin.AppRemoteConfig()
 ) {
     val context = LocalContext.current
     var selectedSubTab by rememberSaveable { mutableIntStateOf(0) } // 0 = Surahs, 1 = Juz
@@ -197,7 +198,7 @@ fun HomeScreen(
                             .clipToBounds()
                     ) {
                         Text(
-                            text = strings.appTitle,
+                            text = remoteConfig.appTitle.ifBlank { strings.appTitle },
                             style = MaterialTheme.typography.headlineMedium,
                             fontFamily = if (isArabicUi) AmiriFontFamily else CairoFontFamily,
                             fontWeight = FontWeight.ExtraBold,
@@ -207,7 +208,7 @@ fun HomeScreen(
                             overflow = TextOverflow.Ellipsis
                         )
                         Text(
-                            text = strings.appSubtitle,
+                            text = remoteConfig.appSubtitle.ifBlank { strings.appSubtitle },
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
@@ -254,6 +255,24 @@ fun HomeScreen(
                                 tint = MaterialTheme.colorScheme.onSurface
                             )
                         }
+                    }
+                }
+            }
+
+            if (remoteConfig.announcementEnabled && remoteConfig.announcement.isNotBlank()) {
+                item {
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = remoteConfig.announcement,
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
+                        )
                     }
                 }
             }

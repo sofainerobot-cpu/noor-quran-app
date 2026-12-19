@@ -11,65 +11,113 @@ import com.example.MainActivity
 
 object AdhanScheduler {
 
-    private data class PrayerSlot(val id: Int, val ar: String, val en: String, val hhmm: String)
-
     fun scheduleDailyAdhanAlerts(context: Context, result: PrayerTimesResult) {
         PrayerAlarmStore.saveTimes(context, result)
+        // Today's fresh result wins over any older cached calendar
+        // (e.g. after moving to another city).
+        PrayerAlarmStore.saveCalendar(
+            context,
+            mapOf(
+                PrayerAlarmStore.dateKey(Calendar.getInstance()) to listOf(
+                    result.fajr, result.sunrise, result.dhuhr,
+                    result.asr, result.maghrib, result.isha
+                ).map { it.substringBefore(" ").trim() }
+            )
+        )
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         AdhanReceiver.ensureChannel(manager)
 
-        val slots = listOf(
-            PrayerSlot(201, "الفجر", "Fajr", result.fajr),
-            PrayerSlot(202, "الظهر", "Dhuhr", result.dhuhr),
-            PrayerSlot(203, "العصر", "Asr", result.asr),
-            PrayerSlot(204, "المغرب", "Maghrib", result.maghrib),
-            PrayerSlot(205, "العشاء", "Isha", result.isha)
+        // Arm from the date-aware store (today's API result was just
+        // saved above; tomorrow uses tomorrow's real time, not today's).
+        scheduleUpcoming(context)
+        scheduleDailyRearm(context)
+    }
+
+    /**
+     * Arm the next occurrence of each of the five prayers using THAT
+     * day's real time (cached API calendar, else local calculation).
+     * Previously tomorrow simply repeated today's HH:mm, so without
+     * opening the app the adhan drifted minutes away from the real
+     * time within days.
+     */
+    fun scheduleUpcoming(context: Context) {
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        AdhanReceiver.ensureChannel(manager)
+        val now = System.currentTimeMillis()
+        val names = listOf(
+            Triple(201, "الفجر", "Fajr"), Triple(202, "الظهر", "Dhuhr"),
+            Triple(203, "العصر", "Asr"), Triple(204, "المغرب", "Maghrib"),
+            Triple(205, "العشاء", "Isha")
         )
-
-        for (slot in slots) {
-            val clean = slot.hhmm.substringBefore(" ").trim()
-            val parts = clean.split(":")
-            if (parts.size < 2) continue
-            val hour = parts[0].toIntOrNull() ?: continue
-            val min = parts[1].toIntOrNull() ?: continue
-
-            val target = Calendar.getInstance().apply {
-                set(Calendar.HOUR_OF_DAY, hour)
-                set(Calendar.MINUTE, min)
-                set(Calendar.SECOND, 0)
-                set(Calendar.MILLISECOND, 0)
-                if (timeInMillis <= System.currentTimeMillis()) {
-                    add(Calendar.DAY_OF_YEAR, 1)
+        val index = mapOf(201 to 0, 202 to 2, 203 to 3, 204 to 4, 205 to 5)
+        for ((id, ar, en) in names) {
+            var armed = false
+            for (offset in 0..2) {
+                val day = Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, offset) }
+                val times = PrayerAlarmStore.timesForDay(context, day)
+                if (times.size < 6) continue
+                val hhmm = times[index.getValue(id)]
+                val at = PrayerAlarmStore.occurrenceOn(day, hhmm) ?: continue
+                if (at > now) {
+                    arm(context, id, ar, en, hhmm, at)
+                    armed = true
+                    break
                 }
             }
-            arm(context, slot.id, slot.ar, slot.en, clean, target.timeInMillis)
+            if (!armed) {
+                // No coordinates/calendar yet: keep the old behaviour so
+                // something is armed rather than nothing.
+                PrayerAlarmStore.slots(context).firstOrNull { it.id == id }?.let { slot ->
+                    PrayerAlarmStore.nextOccurrenceMs(slot.hhmm)?.let { at ->
+                        arm(context, id, ar, en, slot.hhmm, at)
+                    }
+                }
+            }
         }
     }
 
-    /** Called by the receiver when a prayer fires: same prayer, tomorrow. */
-    fun rescheduleTomorrow(context: Context, fired: Intent) {
-        val id = fired.getIntExtra(AdhanReceiver.EXTRA_NOTIF_ID, -1)
-        val time = fired.getStringExtra(AdhanReceiver.EXTRA_PRAYER_TIME) ?: return
-        if (id < 0) return
-        val parts = time.split(":")
-        if (parts.size < 2) return
-        val hour = parts[0].toIntOrNull() ?: return
-        val min = parts[1].toIntOrNull() ?: return
+    /** Daily 00:05 watchdog: rebuild the new day's alarms + itself. */
+    fun scheduleDailyRearm(context: Context) {
+        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val intent = Intent(context, AdhanReceiver::class.java).apply {
+            action = AdhanReceiver.ACTION_DAILY_REARM
+        }
+        val pending = PendingIntent.getBroadcast(
+            context, 208, intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
         val target = Calendar.getInstance().apply {
-            set(Calendar.HOUR_OF_DAY, hour)
-            set(Calendar.MINUTE, min)
+            set(Calendar.HOUR_OF_DAY, 0)
+            set(Calendar.MINUTE, 5)
             set(Calendar.SECOND, 0)
             set(Calendar.MILLISECOND, 0)
-            add(Calendar.DAY_OF_YEAR, 1)
+            if (timeInMillis <= System.currentTimeMillis()) add(Calendar.DAY_OF_YEAR, 1)
         }
-        arm(
-            context,
-            id,
-            fired.getStringExtra(AdhanReceiver.EXTRA_PRAYER_AR) ?: "الصلاة",
-            fired.getStringExtra(AdhanReceiver.EXTRA_PRAYER_EN) ?: "Prayer",
-            time,
-            target.timeInMillis
-        )
+        val canExact = Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
+            alarmManager.canScheduleExactAlarms()
+        runCatching {
+            if (canExact) {
+                alarmManager.setExactAndAllowWhileIdle(
+                    AlarmManager.RTC_WAKEUP, target.timeInMillis, pending
+                )
+            } else {
+                alarmManager.setAndAllowWhileIdle(
+                    AlarmManager.RTC_WAKEUP, target.timeInMillis, pending
+                )
+            }
+        }.onFailure {
+            runCatching {
+                alarmManager.setAndAllowWhileIdle(
+                    AlarmManager.RTC_WAKEUP, target.timeInMillis, pending
+                )
+            }
+        }
+    }
+
+    /** Called by the receiver when a prayer fires: re-arm everything. */
+    fun rescheduleTomorrow(context: Context, fired: Intent) {
+        scheduleUpcoming(context)
+        scheduleDailyRearm(context)
     }
 
     fun arm(context: Context, id: Int, ar: String, en: String, time: String, atMillis: Long) {

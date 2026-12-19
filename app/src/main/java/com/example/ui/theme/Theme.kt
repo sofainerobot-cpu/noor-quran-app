@@ -182,18 +182,25 @@ fun QuranAppTheme(
     themeMode: AppThemeMode = AppThemeMode.SYSTEM,
     accentStyle: AccentStyle = AccentStyle.EMERALD,
     isArabicUi: Boolean = true,
+    remotePrimary: Color? = null,
     content: @Composable () -> Unit
 ) {
     val systemDark = isSystemInDarkTheme()
     // Remembered: rebuilding ColorScheme/Typography on every recomposition gave
     // MaterialTheme new instances each time, invalidating the whole UI tree.
-    val colorScheme = remember(themeMode, accentStyle, systemDark) {
+    val baseScheme = remember(themeMode, accentStyle, systemDark) {
         when (themeMode) {
             AppThemeMode.SYSTEM -> if (systemDark) buildDarkColors(accentStyle) else buildLightColors(accentStyle, sepia = false)
             AppThemeMode.LIGHT -> buildLightColors(accentStyle, sepia = false)
             AppThemeMode.SEPIA -> buildLightColors(accentStyle, sepia = true)
             AppThemeMode.DARK -> buildDarkColors(accentStyle)
         }
+    }
+    // Owner-set primary color from the admin panel overrides the accent.
+    val colorScheme = remember(baseScheme, remotePrimary) {
+        if (remotePrimary != null) {
+            baseScheme.copy(primary = remotePrimary, onPrimary = Color.White)
+        } else baseScheme
     }
     val typography = remember(isArabicUi) { typographyFor(isArabicUi) }
 

@@ -130,7 +130,16 @@ fun PrayerScreen(
         LocationAndCompassHelper.observeDeviceAzimuthDegrees(context)
     }
 
-    // GPS permission requested ONLY when user taps GPS button
+    // Automatic location: permission is requested once, the first time
+    // the Prayer screen opens. If granted, GPS runs immediately and on
+    // every later visit. If denied, we never nag again: IP/timezone
+    // detection and the manual city picker remain available.
+    val locationPrefs = remember(context) {
+        context.getSharedPreferences("adhan_prefs", android.content.Context.MODE_PRIVATE)
+    }
+    var locationAsked by remember {
+        mutableStateOf(locationPrefs.getBoolean("auto_location_asked", false))
+    }
     val locationPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions()
     ) { permissions ->
@@ -138,8 +147,30 @@ fun PrayerScreen(
             permissions[Manifest.permission.ACCESS_FINE_LOCATION] == true
         if (granted) {
             onRequestGpsLocation()
-        } else {
-            showCityPicker = true
+        }
+        // Denied: stay silent, do not force the manual picker open.
+    }
+    LaunchedEffect(Unit) {
+        val hasCoarse = ContextCompat.checkSelfPermission(
+            context, Manifest.permission.ACCESS_COARSE_LOCATION
+        ) == PackageManager.PERMISSION_GRANTED
+        val hasFine = ContextCompat.checkSelfPermission(
+            context, Manifest.permission.ACCESS_FINE_LOCATION
+        ) == PackageManager.PERMISSION_GRANTED
+        when {
+            hasCoarse || hasFine -> {
+                if (!settings.isGpsLocation) onRequestGpsLocation()
+            }
+            !locationAsked -> {
+                locationAsked = true
+                locationPrefs.edit().putBoolean("auto_location_asked", true).apply()
+                locationPermissionLauncher.launch(
+                    arrayOf(
+                        Manifest.permission.ACCESS_COARSE_LOCATION,
+                        Manifest.permission.ACCESS_FINE_LOCATION
+                    )
+                )
+            }
         }
     }
 
@@ -410,6 +441,13 @@ fun PrayerScreen(
                                 Switch(
                                     checked = settings.adhanNotificationsEnabled,
                                     onCheckedChange = { enable ->
+                                        if (enable) {
+                                            // The adhan must fire with the app
+                                            // closed: exact alarms + battery
+                                            // exemption (asked once, OEMs kill
+                                            // background alarms otherwise).
+                                            requestAdhanReliabilityPermissions(context)
+                                        }
                                         if (enable && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                                             val granted = ContextCompat.checkSelfPermission(
                                                 context,
@@ -857,6 +895,43 @@ private fun QiblaCompassCard(
                 text = "${strings.distanceToMakkahLabel}: $distanceKm km",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+/**
+ * Ask (once) for the two things that let the adhan fire on time with
+ * the app fully closed: exact-alarm access on Android 12+ when it is
+ * not already granted, and exemption from battery optimisation, which
+ * several OEMs (Tecno/HiOS, Xiaomi, Oppo...) use to kill alarms.
+ */
+private fun requestAdhanReliabilityPermissions(context: android.content.Context) {
+    val prefs = context.getSharedPreferences("adhan_prefs", android.content.Context.MODE_PRIVATE)
+    if (prefs.getBoolean("adhan_reliability_asked", false)) return
+    prefs.edit().putBoolean("adhan_reliability_asked", true).apply()
+    runCatching {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val alarmManager =
+                context.getSystemService(android.content.Context.ALARM_SERVICE) as android.app.AlarmManager
+            if (!alarmManager.canScheduleExactAlarms()) {
+                context.startActivity(
+                    android.content.Intent(
+                        android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+                        android.net.Uri.parse("package:" + context.packageName)
+                    ).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                )
+                return
+            }
+        }
+        val powerManager =
+            context.getSystemService(android.content.Context.POWER_SERVICE) as android.os.PowerManager
+        if (!powerManager.isIgnoringBatteryOptimizations(context.packageName)) {
+            context.startActivity(
+                android.content.Intent(
+                    android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                    android.net.Uri.parse("package:" + context.packageName)
+                ).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
             )
         }
     }

@@ -160,8 +160,13 @@ object PrayerLocationsCatalog {
     /**
      * Offline astronomical approximation (Muslim World League 18°/17°) when device has no internet.
      */
-    fun computeOfflineFallback(lat: Double, lon: Double, cityLabel: String): PrayerTimesResult {
-        val cal = Calendar.getInstance()
+    fun computeOfflineFallback(
+        lat: Double,
+        lon: Double,
+        cityLabel: String,
+        atMillis: Long = System.currentTimeMillis()
+    ): PrayerTimesResult {
+        val cal = Calendar.getInstance().apply { timeInMillis = atMillis }
         val tzHours = TimeZone.getDefault().getOffset(cal.timeInMillis) / 3_600_000.0
         val dayOfYear = cal.get(Calendar.DAY_OF_YEAR)
         val gamma = (2.0 * PI / 365.0) * (dayOfYear - 1)

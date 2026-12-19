@@ -84,7 +84,10 @@ fun SettingsSheet(
     onPageTurnSoundChange: (Boolean) -> Unit,
     onButtonClickSoundChange: (Boolean) -> Unit,
     onAdhanSoundChange: (Boolean) -> Unit,
-    onAdhanVoiceChange: (String) -> Unit
+    onAdhanVoiceChange: (String) -> Unit,
+    onOpenAdmin: () -> Unit = {},
+    remoteUpdateMessage: String = "",
+    remoteUpdateLink: String = ""
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true, confirmValueChange = { it != SheetValue.Hidden })
     var showReciterSheet by remember { mutableStateOf(false) }
@@ -735,6 +738,43 @@ fun SettingsSheet(
                         )
                     }
                     updateStatus?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+                    if (remoteUpdateMessage.isNotBlank()) {
+                        Text(
+                            text = remoteUpdateMessage,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        if (remoteUpdateLink.isNotBlank()) {
+                            OutlinedButton(
+                                onClick = {
+                                    runCatching {
+                                        ctx.startActivity(
+                                            android.content.Intent(
+                                                android.content.Intent.ACTION_VIEW,
+                                                android.net.Uri.parse(remoteUpdateLink)
+                                            )
+                                        )
+                                    }
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(if (isArabicUi) "فتح رابط التحديث" else "Open update link")
+                            }
+                        }
+                    }
+                }
+            }
+            item {
+                // Subtle owner entry; the panel itself requires owner login.
+                TextButton(
+                    onClick = onOpenAdmin,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = if (isArabicUi) "لوحة الإدارة" else "Admin panel",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             }
         }

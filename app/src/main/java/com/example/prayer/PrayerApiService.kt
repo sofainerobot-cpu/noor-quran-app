@@ -37,7 +37,12 @@ data class AlAdhanTimingsDto(
 
 data class AlAdhanDateDto(
     val readable: String = "",
-    val hijri: AlAdhanHijriDto? = null
+    val hijri: AlAdhanHijriDto? = null,
+    val gregorian: AlAdhanGregorianDto? = null
+)
+
+data class AlAdhanGregorianDto(
+    val date: String = "" // dd-MM-yyyy
 )
 
 data class AlAdhanHijriDto(
@@ -53,7 +58,23 @@ data class AlAdhanLocalizedDto(
     val ar: String = ""
 )
 
+data class AlAdhanCalendarResponse(
+    val code: Int = 200,
+    val status: String = "OK",
+    val data: List<AlAdhanDataDto>? = null
+)
+
 interface PrayerApiService {
+    /** A whole month of timings in one request, cached for background alarms. */
+    @GET("calendar/{year}/{month}")
+    suspend fun getCalendarByCoords(
+        @Path("year") year: Int,
+        @Path("month") month: Int,
+        @Query("latitude") latitude: Double,
+        @Query("longitude") longitude: Double,
+        @Query("method") method: Int = 3
+    ): AlAdhanCalendarResponse
+
     @GET("timings/{timestamp}")
     suspend fun getTimingsByCoords(
         @Path("timestamp") timestampSeconds: Long,

@@ -1,6 +1,9 @@
 package com.example.ui.state
 
+import android.Manifest
 import android.app.Application
+import android.content.pm.PackageManager
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.audio.AppSoundManager
@@ -282,9 +285,28 @@ class QuranViewModel(application: Application) : AndroidViewModel(application) {
                 }
         }
 
-        // Load prayer times for saved city OR auto-detect visitor's real city by TimeZone + IP (NO Makkah default!)
+        // Automatic location: if the user already granted location
+        // permission, refresh the real GPS position on every app open
+        // (no button tap needed). Otherwise fall back to the saved
+        // city, then timezone + IP detection. The permission itself is
+        // requested once from the Prayer screen (see PrayerScreen).
         viewModelScope.launch {
             val s = prefs.settingsFlow.first()
+            val app = getApplication<Application>()
+            val hasLocationPermission =
+                ContextCompat.checkSelfPermission(app, Manifest.permission.ACCESS_COARSE_LOCATION) ==
+                    PackageManager.PERMISSION_GRANTED ||
+                ContextCompat.checkSelfPermission(app, Manifest.permission.ACCESS_FINE_LOCATION) ==
+                    PackageManager.PERMISSION_GRANTED
+            if (hasLocationPermission) {
+                val gps = LocationAndCompassHelper.fetchCurrentGpsLocation(app).getOrNull()
+                if (gps != null) {
+                    val label = if (gps.countryName.isNotBlank()) "${gps.cityName}, ${gps.countryName}" else gps.cityName
+                    prefs.savePrayerLocation(gps.cityName, gps.countryName, gps.latitude, gps.longitude, isGps = true)
+                    refreshPrayerTimes(gps.latitude, gps.longitude, label, autoDetected = true)
+                    return@launch
+                }
+            }
             if (s.hasSavedPrayerLocation) {
                 refreshPrayerTimes(s.prayerLatitude, s.prayerLongitude, s.prayerCityName, autoDetected = false)
             } else {
@@ -805,8 +827,17 @@ class QuranViewModel(application: Application) : AndroidViewModel(application) {
                     refreshPrayerTimes(loc.latitude, loc.longitude, label, autoDetected = false)
                 },
                 onFailure = { err ->
-                    _prayerState.update {
-                        it.copy(isFetchingGps = false, errorMessage = err.message)
+                    // GPS unavailable (indoors, location off): refine by
+                    // IP automatically instead of leaving a dead end.
+                    val ipLoc = IpLocationDetector.detectLocationByIp()
+                    if (ipLoc != null) {
+                        val label = if (ipLoc.country.isNotBlank()) "${ipLoc.city}, ${ipLoc.country}" else ipLoc.city
+                        prefs.savePrayerLocation(ipLoc.city, ipLoc.country, ipLoc.latitude, ipLoc.longitude, isGps = false)
+                        refreshPrayerTimes(ipLoc.latitude, ipLoc.longitude, label, autoDetected = true)
+                    } else {
+                        _prayerState.update {
+                            it.copy(isFetchingGps = false, errorMessage = err.message)
+                        }
                     }
                 }
             )
@@ -819,6 +850,35 @@ class QuranViewModel(application: Application) : AndroidViewModel(application) {
             val label = "${city.cityAr} / ${city.cityEn}"
             prefs.savePrayerLocation(label, city.countryEn, city.latitude, city.longitude, isGps = false)
             refreshPrayerTimes(city.latitude, city.longitude, label, autoDetected = false)
+        }
+    }
+
+    /** Fetch + cache two months of timings for the background alarms. */
+    private suspend fun cachePrayerCalendar(lat: Double, lon: Double) {
+        runCatching {
+            val days = mutableMapOf<String, List<String>>()
+            val cal = Calendar.getInstance()
+            repeat(2) {
+                val resp = prayerApi.getCalendarByCoords(
+                    cal.get(Calendar.YEAR), cal.get(Calendar.MONTH) + 1, lat, lon
+                )
+                resp.data?.forEach { day ->
+                    val date = day.date?.gregorian?.date.orEmpty()
+                    val t = day.timings
+                    if (date.isNotBlank() && t != null) {
+                        days[date] = listOf(t.Fajr, t.Sunrise, t.Dhuhr, t.Asr, t.Maghrib, t.Isha)
+                            .map { it.substringBefore(" ").trim() }
+                    }
+                }
+                cal.add(Calendar.MONTH, 1)
+            }
+            if (days.isNotEmpty()) {
+                com.example.prayer.PrayerAlarmStore.saveCalendar(getApplication(), days)
+                val persisted = prefs.settingsFlow.first()
+                if (persisted.adhanNotificationsEnabled) {
+                    AdhanScheduler.scheduleUpcoming(getApplication())
+                }
+            }
         }
     }
 
@@ -893,6 +953,10 @@ class QuranViewModel(application: Application) : AndroidViewModel(application) {
         // Persist for receivers, then (re)arm everything from stored
         // state so alarms/countdown survive process death and reboot.
         com.example.prayer.PrayerAlarmStore.saveTimes(getApplication(), resolved)
+        com.example.prayer.PrayerAlarmStore.saveLocation(getApplication(), lat, lon, cityLabel)
+        // Cache this month + next month of API timings so background
+        // alarms use each future day's real time without opening the app.
+        viewModelScope.launch { cachePrayerCalendar(lat, lon) }
         // Read persisted settings directly: settings.value may still be
         // the initial (all-off) value while DataStore loads, which used
         // to silently skip scheduling the adhan on app start.

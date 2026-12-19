@@ -105,6 +105,19 @@ class MainActivity : ComponentActivity() {
         // Re-arm adhan alarms + persistent prayer notification on every
         // entry, so they are always showing/scheduled.
         runCatching { com.example.prayer.PrayerAlarmStore.restoreAll(this) }
+        // Ask once so owner notifications can be shown on Android 13+.
+        if (android.os.Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) !=
+            android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) {
+            val prefs = getSharedPreferences("admin_notifications", MODE_PRIVATE)
+            if (!prefs.getBoolean("notif_permission_asked", false)) {
+                prefs.edit().putBoolean("notif_permission_asked", true).apply()
+                requestPermissions(
+                    arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 9101
+                )
+            }
+        }
         enableEdgeToEdge()
         setContent {
             QuranAppRoot()
@@ -145,6 +158,18 @@ fun QuranAppRoot(
     val context = LocalContext.current
     var showSplash by rememberSaveable { mutableStateOf(true) }
     var availableUpdate by remember { mutableStateOf<AppUpdateInfo?>(null) }
+    var showAdminPanel by remember { mutableStateOf(false) }
+    val remoteConfig by com.example.admin.RemoteConfigStore.config.collectAsStateWithLifecycle()
+    val remotePrimary = remember(remoteConfig.primaryColorHex) {
+        val hex = remoteConfig.primaryColorHex.trim().removePrefix("#")
+        if (hex.length == 6) {
+            runCatching {
+                androidx.compose.ui.graphics.Color(
+                    android.graphics.Color.parseColor("#$hex")
+                )
+            }.getOrNull()
+        } else null
+    }
     LaunchedEffect(Unit) {
         AppUpdateChecker.schedulePeriodicCheck(context)
         availableUpdate = AppUpdateChecker.check(context)
@@ -193,7 +218,8 @@ fun QuranAppRoot(
     QuranAppTheme(
         themeMode = settings.themeMode,
         accentStyle = settings.accentStyle,
-        isArabicUi = isArabicUi
+        isArabicUi = isArabicUi,
+        remotePrimary = remotePrimary
     ) {
         CompositionLocalProvider(
             LocalLayoutDirection provides layoutDirection,
@@ -372,7 +398,8 @@ fun QuranAppRoot(
                                     onOpenSpiritualTab = { viewModel.selectTab(MainTab.SPIRITUAL) },
                                     onListenSurah = { surahNum -> viewModel.playFromAyah(surahNum, 1) },
                                     onLogTaraweeh = { rakahs -> viewModel.logTaraweehRakahs(rakahs) },
-                                    onTriggerRandomAyah = { viewModel.showRandomAyah() }
+                                    onTriggerRandomAyah = { viewModel.showRandomAyah() },
+                                    remoteConfig = remoteConfig
                             )
                             when (selectedTab) {
                                 MainTab.HOME -> Unit
@@ -497,7 +524,13 @@ fun QuranAppRoot(
                         onPageTurnSoundChange = { viewModel.setPageTurnSound(it) },
                         onButtonClickSoundChange = { viewModel.setButtonClickSound(it) },
                         onAdhanSoundChange = { viewModel.setAdhanSound(it) },
-                        onAdhanVoiceChange = { viewModel.setAdhanVoice(it) }
+                        onAdhanVoiceChange = { viewModel.setAdhanVoice(it) },
+                        onOpenAdmin = {
+                            viewModel.openSettings(false)
+                            showAdminPanel = true
+                        },
+                        remoteUpdateMessage = remoteConfig.updateMessage,
+                        remoteUpdateLink = remoteConfig.updateLink
                     )
                 }
 
@@ -738,6 +771,12 @@ fun QuranAppRoot(
                             }
                         }
                     }
+                }
+
+                if (showAdminPanel) {
+                    com.example.ui.screens.AdminPanelScreen(
+                        onClose = { showAdminPanel = false }
+                    )
                 }
 
                 if (showSplash) {

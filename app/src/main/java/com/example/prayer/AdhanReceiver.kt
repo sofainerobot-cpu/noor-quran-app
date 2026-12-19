@@ -22,6 +22,11 @@ class AdhanReceiver : BroadcastReceiver() {
             PrayerAlarmStore.refreshCountdown(context)
             return
         }
+        if (intent.action == ACTION_DAILY_REARM) {
+            // New day: rebuild alarms with today's real times + watchdog.
+            PrayerAlarmStore.restoreAll(context)
+            return
+        }
         val prayerNameAr = intent.getStringExtra(EXTRA_PRAYER_AR) ?: "الصلاة"
         val prayerNameEn = intent.getStringExtra(EXTRA_PRAYER_EN) ?: "Prayer"
         val prayerTime = intent.getStringExtra(EXTRA_PRAYER_TIME) ?: ""
@@ -73,6 +78,7 @@ class AdhanReceiver : BroadcastReceiver() {
 
     companion object {
         const val CHANNEL_ID = "adhan_prayer_channel_v2"
+        const val ACTION_DAILY_REARM = "com.example.prayer.DAILY_REARM"
         const val ACTION_COUNTDOWN_REFRESH = "com.example.prayer.COUNTDOWN_REFRESH"
         const val ACTION_COUNTDOWN_DISMISSED = "com.example.prayer.COUNTDOWN_DISMISSED"
         const val EXTRA_PRAYER_AR = "prayer_ar"

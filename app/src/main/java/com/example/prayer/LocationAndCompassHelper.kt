@@ -32,7 +32,11 @@ object LocationAndCompassHelper {
 
     @SuppressLint("MissingPermission")
     suspend fun fetchCurrentGpsLocation(context: Context): Result<GpsCoordinateResult> {
-        val loc: Location? = tryFusedLocation(context) ?: tryPlatformLocationManager(context)
+        // Never hang forever waiting for a fix indoors: 20s, then the
+        // last known position, then the caller's IP fallback.
+        val loc: Location? = kotlinx.coroutines.withTimeoutOrNull(20_000L) {
+            tryFusedLocation(context)
+        } ?: tryPlatformLocationManager(context)
         if (loc == null) {
             return Result.failure(Exception("Location unavailable. Enable GPS or choose city manually."))
         }
@@ -53,7 +57,7 @@ object LocationAndCompassHelper {
             val client = LocationServices.getFusedLocationProviderClient(context)
             val cts = CancellationTokenSource()
             cont.invokeOnCancellation { cts.cancel() }
-            client.getCurrentLocation(Priority.PRIORITY_BALANCED_POWER_ACCURACY, cts.token)
+            client.getCurrentLocation(Priority.PRIORITY_HIGH_ACCURACY, cts.token)
                 .addOnSuccessListener { location ->
                     if (location != null) {
                         if (cont.isActive) cont.resume(location)

@@ -1,0 +1,63 @@
+rules_version = '2';
+
+// Noor Quran — publish these rules in Firebase Console:
+// Firestore Database > Rules > paste this file > Publish.
+// Until then, production mode denies everything and the admin
+// features (device registration, notifications, remote config)
+// will not work.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isOwner() {
+      return request.auth != null
+        && request.auth.token.email == 'longermillk@gmail.com';
+    }
+
+    // Each install registers itself (no login for normal users), so
+    // create/update is open but constrained to the expected fields.
+    // Only the owner can read the device list.
+    match /devices/{deviceId} {
+      allow read: if isOwner();
+      allow create, update: if
+        request.resource.data.keys().hasOnly(
+          ['model', 'androidVersion', 'appVersion', 'lastSeen', 'createdAt',
+           'fcmToken'])
+        && request.resource.data.model is string
+        && request.resource.data.model.size() <= 100
+        && request.resource.data.androidVersion is string
+        && request.resource.data.androidVersion.size() <= 20
+        && request.resource.data.appVersion is string
+        && request.resource.data.appVersion.size() <= 20
+        && request.resource.data.lastSeen is timestamp
+        && (!('createdAt' in request.resource.data)
+            || request.resource.data.createdAt is timestamp)
+        && (!('fcmToken' in request.resource.data)
+            || (request.resource.data.fcmToken is string
+                && request.resource.data.fcmToken.size() <= 500));
+      allow delete: if isOwner();
+    }
+
+    // Apps listen for owner notifications; only the owner writes them.
+    match /notifications/{notificationId} {
+      allow read: if true;
+      allow create, update: if isOwner()
+        && request.resource.data.title is string
+        && request.resource.data.title.size() <= 200
+        && request.resource.data.body is string
+        && request.resource.data.body.size() <= 2000;
+      allow delete: if isOwner();
+    }
+
+    // Remote app content: everyone reads, only the owner writes.
+    match /config/app {
+      allow read: if true;
+      allow write: if isOwner();
+    }
+
+    // FCM service-account key pasted by the owner in the admin panel.
+    // NEVER public: only the owner account can read or write it.
+    match /config/fcm_sender {
+      allow read, write: if isOwner();
+    }
+  }
+}
