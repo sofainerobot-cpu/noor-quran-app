@@ -185,11 +185,12 @@ object AppUpdateChecker {
             // One-shot allow-while-idle chain (rescheduled by the receiver):
             // inexact repeating alarms are batched/delayed for hours by
             // Doze, so the update message only appeared after opening app.
-            am.setAndAllowWhileIdle(
-                AlarmManager.RTC_WAKEUP,
-                System.currentTimeMillis() + 15 * 60 * 1000L,
-                pending
-            )
+            val at = System.currentTimeMillis() + 15 * 60 * 1000L
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || am.canScheduleExactAlarms()) {
+                am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pending)
+            } else {
+                am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pending)
+            }
         }
     }
 
