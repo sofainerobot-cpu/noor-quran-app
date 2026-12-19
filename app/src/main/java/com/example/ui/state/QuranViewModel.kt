@@ -978,8 +978,16 @@ class QuranViewModel(application: Application) : AndroidViewModel(application) {
     fun setCountdownNotificationEnabled(enabled: Boolean) {
         viewModelScope.launch {
             prefs.setCountdownNotificationEnabled(enabled)
+            // Keep the receiver-readable pref in sync immediately:
+            // refreshCountdown()/restoreAll() gate on it, so a stale
+            // value either blocked re-posting after enabling or
+            // resurrected the notification after disabling.
+            com.example.prayer.PrayerAlarmStore.saveToggles(
+                getApplication(), null, enabled, null
+            )
             lastCountdownNotifKey = ""
             if (enabled) {
+                com.example.prayer.PrayerAlarmStore.refreshCountdown(getApplication())
                 updateNextPrayerCountdown()
             } else {
                 com.example.prayer.PrayerCountdownNotification.cancel(getApplication())
@@ -1056,14 +1064,13 @@ class QuranViewModel(application: Application) : AndroidViewModel(application) {
             val key = "${chosen.en}|${diffSec / 60}"
             if (key != lastCountdownNotifKey) {
                 lastCountdownNotifKey = key
-                com.example.prayer.PrayerCountdownNotification.show(
-                    getApplication(),
-                    chosen.ar,
-                    chosen.en,
-                    System.currentTimeMillis() + diffSec * 1000L,
-                    settings.value.appLanguage == AppLanguage.ARABIC,
-                    chosen.hhmm
-                )
+                // Post via the store, not from today's in-memory times:
+                // after Isha the store rolls to tomorrow's real Fajr
+                // (cached calendar / offline calculation), while the
+                // in-memory path reused today's Fajr time and label.
+                // It also arms the rollover + 5-minute watchdog alarms
+                // that keep the notification correct with the app closed.
+                com.example.prayer.PrayerAlarmStore.refreshCountdown(getApplication())
             }
         }
         val currentPrayer = _prayerState.value
