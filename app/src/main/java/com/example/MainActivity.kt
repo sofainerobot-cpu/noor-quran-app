@@ -860,9 +860,11 @@ fun QuranAppRoot(
                                                     downloadedFile = file; downloading = false
                                                     when (AppUpdateChecker.installApk(context, file)) {
                                                         AppUpdateChecker.InstallResult.NEED_PERMISSION -> needPermission = true
-                                                        AppUpdateChecker.InstallResult.STARTED -> dismissedUpdateCode = update.versionCode
-                                context.getSharedPreferences("app_update", Context.MODE_PRIVATE)
-                                    .edit().putLong("dismissed_code", update.versionCode).apply()
+                                                        AppUpdateChecker.InstallResult.STARTED -> {
+                                                            dismissedUpdateCode = update.versionCode
+                                                            context.getSharedPreferences("app_update", Context.MODE_PRIVATE)
+                                                                .edit().putLong("dismissed_code", update.versionCode).apply()
+                                                        }
                                                         AppUpdateChecker.InstallResult.FAILED -> updateError = true
                                                     }
                                                 }.onFailure {
