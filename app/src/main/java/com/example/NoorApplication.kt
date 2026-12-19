@@ -12,5 +12,6 @@ class NoorApplication : Application() {
         // (e.g. before Firestore rules are published they just stay silent).
         runCatching { RemoteConfigStore.start() }
         runCatching { AdminNotifications.start(this) }
+        runCatching { com.example.update.AppUpdateChecker.schedulePeriodicCheck(this) }
     }
 }

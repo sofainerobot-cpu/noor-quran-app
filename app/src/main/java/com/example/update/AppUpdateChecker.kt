@@ -151,15 +151,15 @@ object AppUpdateChecker {
         )
         val notification = NotificationCompat.Builder(context, NOTIF_CHANNEL)
             .setSmallIcon(com.example.R.mipmap.ic_launcher)
-            .setContentTitle(if (arabic) "تحديث جديد لنور القرآن 🌙" else "New Noor Quran update 🌙")
+            .setContentTitle(if (arabic) "🌙 تحديث جديد لتطبيق نور القرآن" else "🌙 New Noor Quran update")
             .setContentText(
-                if (arabic) "الإصدار ${update.versionName} متاح — اضغط للتحديث"
-                else "Version ${update.versionName} is available — tap to update"
+                (if (arabic) update.notes.firstOrNull() else update.notesEn.firstOrNull())
+                    ?: if (arabic) "افتح التطبيق وحمّله من داخله." else "Open the app and download it inside."
             )
             .setStyle(
                 NotificationCompat.BigTextStyle().bigText(
-                    if (arabic) "الإصدار ${update.versionName} من تطبيق نور القرآن متاح. اضغط لعرض ما الجديد في هذا التحديث."
-                    else "Noor Quran version ${update.versionName} is available. Tap to see what's new in this update."
+                    (if (arabic) update.notes.firstOrNull() else update.notesEn.firstOrNull())
+                        ?: if (arabic) "افتح التطبيق وحمّله من داخله." else "Open the app and download it inside."
                 )
             )
             .setContentIntent(pending)
@@ -182,10 +182,12 @@ object AppUpdateChecker {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         runCatching {
-            am.setInexactRepeating(
+            // One-shot allow-while-idle chain (rescheduled by the receiver):
+            // inexact repeating alarms are batched/delayed for hours by
+            // Doze, so the update message only appeared after opening app.
+            am.setAndAllowWhileIdle(
                 AlarmManager.RTC_WAKEUP,
                 System.currentTimeMillis() + 15 * 60 * 1000L,
-                15 * 60 * 1000L,
                 pending
             )
         }
