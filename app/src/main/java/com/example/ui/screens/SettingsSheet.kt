@@ -694,6 +694,7 @@ fun SettingsSheet(
                 val scope = rememberCoroutineScope()
                 var checking by remember { mutableStateOf(false) }
                 var updateStatus by remember { mutableStateOf<String?>(null) }
+                var versionTaps by remember { mutableStateOf(0) }
                 NoorSectionTitle(if (isArabicUi) "حول التطبيق" else "About")
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
@@ -705,7 +706,11 @@ fun SettingsSheet(
                     Text(
                         text = (if (isArabicUi) "النسخة الحالية: " else "Current version: ") +
                             com.example.update.AppUpdateChecker.currentVersionName(ctx),
-                        style = MaterialTheme.typography.bodySmall
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.clickable {
+                            versionTaps++
+                            if (versionTaps >= 5) { versionTaps = 0; onOpenAdminPanel() }
+                        }
                     )
                     OutlinedButton(
                         onClick = {
@@ -774,17 +779,9 @@ fun SettingsSheet(
                             Text(if (isArabicUi) "رابط التحديث" else "Update link")
                         }
                     }
-                    // Subtle owner entry; the panel itself is owner-only.
-                    Text(
-                        text = if (isArabicUi) "لوحة الإدارة" else "Admin panel",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { onOpenAdminPanel() }
-                            .padding(vertical = 10.dp)
-                            .testTag("open_admin_panel")
-                    )
+                    // No visible admin entry: normal users must not see it.
+                    // Owner opens it by tapping the current-version line
+                    // above five times, then signs in with his Gmail.
                 }
             }
         }
