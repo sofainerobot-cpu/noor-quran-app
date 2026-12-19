@@ -377,6 +377,9 @@ private fun AdminPanelContent(
     var cfgUpdateVersionName by remember { mutableStateOf("") }
     var cfgUpdateApkUrl by remember { mutableStateOf("") }
     var cfgUpdateMandatory by remember { mutableStateOf(false) }
+    var cfgTopBanner by remember { mutableStateOf("") }
+    var cfgTopBannerOn by remember { mutableStateOf(false) }
+    var cfgTopBannerHours by remember { mutableStateOf("") }
     var savingConfig by remember { mutableStateOf(false) }
     var configStatus by remember { mutableStateOf<String?>(null) }
 
@@ -422,6 +425,8 @@ private fun AdminPanelContent(
                     cfgUpdateVersionName = doc.getString("updateVersionName").orEmpty()
                     cfgUpdateApkUrl = doc.getString("updateApkUrl").orEmpty()
                     cfgUpdateMandatory = doc.getBoolean("updateMandatory") ?: false
+                    cfgTopBanner = doc.getString("topBannerText").orEmpty()
+                    cfgTopBannerOn = doc.getBoolean("topBannerEnabled") ?: false
                 }
             }
     }
@@ -669,8 +674,21 @@ private fun AdminPanelContent(
                 "التحكم في محتوى التطبيق",
                 "اترك الحقل فارغًا لاستعمال النص الأصلي في التطبيق. أيقونة التطبيق لا يمكن تغييرها عن بُعد."
             ) {
-                AdminField(cfgTitle, { cfgTitle = it }, "اسم التطبيق في الشاشة الرئيسية")
-                AdminField(cfgSubtitle, { cfgSubtitle = it }, "النص تحت الاسم")
+                AdminField(cfgTitle, { cfgTitle = it }, "سطر الترحيب في الواجهة (السلام عليكم)")
+                AdminField(cfgSubtitle, { cfgSubtitle = it }, "السطر تحت الترحيب (نور القرآن • يومك مع كتاب الله)")
+                AdminField(
+                    cfgTopBanner, { cfgTopBanner = it },
+                    "رسالة صغيرة أعلى الواجهة فقط (كامل العرض)", singleLine = false
+                )
+                AdminSwitchRow("إظهار الرسالة العلوية", cfgTopBannerOn) {
+                    cfgTopBannerOn = it
+                }
+                AdminField(
+                    cfgTopBannerHours,
+                    { cfgTopBannerHours = it.filter { c -> c.isDigit() } },
+                    "مدة ظهور الرسالة العلوية بالساعات (فارغ = دائمًا)",
+                    keyboardType = KeyboardType.Number
+                )
                 AdminField(
                     cfgAnnouncement, { cfgAnnouncement = it },
                     "شريط إعلان في الشاشة الرئيسية", singleLine = false
@@ -747,7 +765,12 @@ private fun AdminPanelContent(
                         "updateVersionCode" to (cfgUpdateVersionCode.trim().toLongOrNull() ?: 0L),
                         "updateVersionName" to cfgUpdateVersionName.trim(),
                         "updateApkUrl" to cfgUpdateApkUrl.trim(),
-                        "updateMandatory" to cfgUpdateMandatory
+                        "updateMandatory" to cfgUpdateMandatory,
+                        "topBannerText" to cfgTopBanner.trim(),
+                        "topBannerEnabled" to cfgTopBannerOn,
+                        "topBannerUntilMs" to (cfgTopBannerHours.trim().toLongOrNull()
+                            ?.takeIf { it > 0L }
+                            ?.let { System.currentTimeMillis() + it * 3_600_000L } ?: 0L)
                     )
                     db.collection("config").document("app")
                         .set(data, SetOptions.merge())

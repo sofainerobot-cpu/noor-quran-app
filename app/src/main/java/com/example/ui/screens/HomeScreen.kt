@@ -205,6 +205,26 @@ fun HomeScreen(
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
+            // Small full-width top message (admin), Home only, timed.
+            if (remoteConfig.topBannerEnabled && remoteConfig.topBannerText.isNotBlank() &&
+                (remoteConfig.topBannerUntilMs == 0L ||
+                    System.currentTimeMillis() < remoteConfig.topBannerUntilMs)
+            ) {
+                item {
+                    Text(
+                        text = remoteConfig.topBannerText,
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(NoorCardShape)
+                            .background(MaterialTheme.colorScheme.primaryContainer)
+                            .border(1.dp, NoorPalette.Champagne.copy(alpha = 0.55f), NoorCardShape)
+                            .padding(horizontal = 14.dp, vertical = 8.dp)
+                    )
+                }
+            }
             item {
                 Row(
                     modifier = Modifier.fillMaxWidth(),

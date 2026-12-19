@@ -41,7 +41,12 @@ data class AppRemoteConfig(
     val updateVersionCode: Long = 0L,
     val updateVersionName: String = "",
     val updateApkUrl: String = "",
-    val updateMandatory: Boolean = false
+    val updateMandatory: Boolean = false,
+    /** Small full-width message at the very top of Home only. */
+    val topBannerText: String = "",
+    val topBannerEnabled: Boolean = false,
+    /** Epoch ms when the top banner stops showing; 0 = always. */
+    val topBannerUntilMs: Long = 0L
 )
 
 /** Live listener on `config/app`; falls back to defaults when offline/absent. */
@@ -70,7 +75,10 @@ object RemoteConfigStore {
                             updateVersionCode = snapshot.getLong("updateVersionCode") ?: 0L,
                             updateVersionName = snapshot.getString("updateVersionName").orEmpty(),
                             updateApkUrl = snapshot.getString("updateApkUrl").orEmpty(),
-                            updateMandatory = snapshot.getBoolean("updateMandatory") ?: false
+                            updateMandatory = snapshot.getBoolean("updateMandatory") ?: false,
+                            topBannerText = snapshot.getString("topBannerText").orEmpty(),
+                            topBannerEnabled = snapshot.getBoolean("topBannerEnabled") ?: false,
+                            topBannerUntilMs = snapshot.getLong("topBannerUntilMs") ?: 0L
                         )
                     }
                 }
