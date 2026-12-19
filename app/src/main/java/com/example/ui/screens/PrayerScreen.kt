@@ -110,6 +110,27 @@ import java.util.Calendar
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
+/**
+ * When the user enables adhan alerts, ask once for a battery-optimization
+ * exemption (if not already granted) so OEM battery managers do not kill
+ * the adhan playback/countdown in the background.
+ */
+private fun requestBatteryExemptionIfNeeded(context: android.content.Context) {
+    runCatching {
+        val pm = context.getSystemService(
+            android.content.Context.POWER_SERVICE
+        ) as android.os.PowerManager
+        if (!pm.isIgnoringBatteryOptimizations(context.packageName)) {
+            context.startActivity(
+                android.content.Intent(
+                    android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                    android.net.Uri.parse("package:" + context.packageName)
+                )
+            )
+        }
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PrayerScreen(
@@ -143,17 +164,24 @@ fun PrayerScreen(
         LocationAndCompassHelper.observeDeviceAzimuthDegrees(context)
     }
 
-    // GPS permission requested ONLY when user taps GPS button
+    // Auto-location: permission is requested once on the first prayer-screen
+    // open; on grant GPS runs immediately, and later opens refresh GPS when
+    // permission is granted (unless the user picked a city manually).
+    // Refusal never forces the manual picker: the ViewModel's timezone/IP
+    // fallback location stays in effect.
+    val locationPrefs = remember(context) {
+        context.getSharedPreferences("prayer_location", android.content.Context.MODE_PRIVATE)
+    }
     val locationPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions()
     ) { permissions ->
         val granted = permissions[Manifest.permission.ACCESS_COARSE_LOCATION] == true ||
             permissions[Manifest.permission.ACCESS_FINE_LOCATION] == true
         if (granted) {
+            locationPrefs.edit().putBoolean("manual_city_chosen", false).apply()
             onRequestGpsLocation()
-        } else {
-            showCityPicker = true
         }
+        // Denied: keep the IP/timezone fallback; no forced manual picker.
     }
 
     var pendingNotifAction by androidx.compose.runtime.remember {
@@ -162,8 +190,38 @@ fun PrayerScreen(
     val notifPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { granted ->
-        (pendingNotifAction ?: onToggleAdhan)(granted)
+        val action = pendingNotifAction
+        (action ?: onToggleAdhan)(granted)
         pendingNotifAction = null
+        // Adhan just enabled (default action): request battery exemption.
+        if (granted && action == null) requestBatteryExemptionIfNeeded(context)
+    }
+
+    LaunchedEffect(Unit) {
+        val hasLocation = ContextCompat.checkSelfPermission(
+            context, Manifest.permission.ACCESS_COARSE_LOCATION
+        ) == PackageManager.PERMISSION_GRANTED ||
+            ContextCompat.checkSelfPermission(
+                context, Manifest.permission.ACCESS_FINE_LOCATION
+            ) == PackageManager.PERMISSION_GRANTED
+        when {
+            hasLocation -> {
+                if (!locationPrefs.getBoolean("manual_city_chosen", false)) {
+                    onRequestGpsLocation()
+                }
+            }
+            !locationPrefs.getBoolean("location_permission_asked", false) -> {
+                locationPrefs.edit()
+                    .putBoolean("location_permission_asked", true).apply()
+                locationPermissionLauncher.launch(
+                    arrayOf(
+                        Manifest.permission.ACCESS_COARSE_LOCATION,
+                        Manifest.permission.ACCESS_FINE_LOCATION
+                    )
+                )
+            }
+            // Asked before and refused: stay on IP/timezone fallback.
+        }
     }
 
     Box(
@@ -235,6 +293,8 @@ fun PrayerScreen(
                                     Manifest.permission.ACCESS_COARSE_LOCATION
                                 ) == PackageManager.PERMISSION_GRANTED
                                 if (hasCoarse) {
+                                    locationPrefs.edit()
+                                        .putBoolean("manual_city_chosen", false).apply()
                                     onRequestGpsLocation()
                                 } else {
                                     locationPermissionLauncher.launch(
@@ -481,10 +541,13 @@ NoorSectionTitle(if (isArabicUi) "طريقة الحساب والمذهب" else "
                                                 context,
                                                 Manifest.permission.POST_NOTIFICATIONS
                                             ) == PackageManager.PERMISSION_GRANTED
-                                            if (granted) onToggleAdhan(true)
-                                            else notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                            if (granted) {
+                                                onToggleAdhan(true)
+                                                requestBatteryExemptionIfNeeded(context)
+                                            } else notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                                         } else {
                                             onToggleAdhan(enable)
+                                            if (enable) requestBatteryExemptionIfNeeded(context)
                                         }
                                     },
                                     modifier = Modifier.testTag("adhan_notifications_switch")
@@ -585,7 +648,10 @@ NoorSectionTitle(if (isArabicUi) "طريقة الحساب والمذهب" else "
         PrayerLocationPickerSheet(
             isArabicUi = isArabicUi,
             strings = strings,
-            onSelectCity = onSelectCity,
+            onSelectCity = { city ->
+                locationPrefs.edit().putBoolean("manual_city_chosen", true).apply()
+                onSelectCity(city)
+            },
             onDismiss = { showCityPicker = false }
         )
     }

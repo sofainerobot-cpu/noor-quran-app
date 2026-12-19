@@ -120,12 +120,73 @@ object PrayerAlarmStore {
         else "%02d %s %d".format(h.day, HijriCalendarHelper.monthNameEn(h.month), h.year)
     }
 
-    /** Most recent slot that already entered (for the +elapsed timer). */
-    fun lastSlot(context: Context, nowMs: Long = System.currentTimeMillis()): Pair<Slot, Long>? =
-        slots(context).mapNotNull { slot ->
-            val next = nextOccurrenceMs(slot.hhmm, nowMs) ?: return@mapNotNull null
-            slot to (next - 24L * 60 * 60 * 1000)
+    private fun hhmmForSlot(result: PrayerTimesResult, id: Int): String = when (id) {
+        201 -> result.fajr
+        200 -> result.sunrise
+        202 -> result.dhuhr
+        203 -> result.asr
+        204 -> result.maghrib
+        205 -> result.isha
+        else -> ""
+    }.substringBefore(" ").trim()
+
+    private fun epochOnDay(day: Calendar, hhmm: String): Long? {
+        val parts = hhmm.substringBefore(" ").trim().split(":")
+        if (parts.size < 2) return null
+        val hour = parts[0].toIntOrNull() ?: return null
+        val min = parts[1].toIntOrNull() ?: return null
+        return (day.clone() as Calendar).apply {
+            set(Calendar.HOUR_OF_DAY, hour)
+            set(Calendar.MINUTE, min)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }.timeInMillis
+    }
+
+    /**
+     * Next occurrence of [slot] with the clock time actually used: when
+     * today's time already passed, tomorrow's *calculated* time (not
+     * today's repeated), falling back to today's time only if no stored
+     * calculation inputs exist.
+     */
+    fun nextOccurrenceForSlot(
+        context: Context,
+        slot: Slot,
+        nowMs: Long = System.currentTimeMillis()
+    ): Pair<String, Long>? {
+        val today = Calendar.getInstance().apply { timeInMillis = nowMs }
+        epochOnDay(today, slot.hhmm)?.let { at ->
+            if (at > nowMs) return slot.hhmm to at
+        }
+        val tomorrow = (today.clone() as Calendar).apply { add(Calendar.DAY_OF_YEAR, 1) }
+        val tomorrowHhmm = computeForDate(context, tomorrow)
+            ?.let { hhmmForSlot(it, slot.id) }
+            ?.takeIf { it.contains(":") }
+        if (tomorrowHhmm != null) {
+            epochOnDay(tomorrow, tomorrowHhmm)?.let { return tomorrowHhmm to it }
+        }
+        return nextOccurrenceMs(slot.hhmm, nowMs)?.let { slot.hhmm to it }
+    }
+
+    /** Most recent slot that already entered (for the +elapsed timer),
+     *  using yesterday's calculated time before today's first prayer. */
+    fun lastSlot(context: Context, nowMs: Long = System.currentTimeMillis()): Pair<Slot, Long>? {
+        val today = Calendar.getInstance().apply { timeInMillis = nowMs }
+        val yesterday = (today.clone() as Calendar).apply { add(Calendar.DAY_OF_YEAR, -1) }
+        val yesterdayTimes = computeForDate(context, yesterday)
+        return slots(context).mapNotNull { slot ->
+            val todayAt = epochOnDay(today, slot.hhmm)
+            when {
+                todayAt != null && todayAt <= nowMs -> slot to todayAt
+                yesterdayTimes != null -> {
+                    val yHhmm = hhmmForSlot(yesterdayTimes, slot.id)
+                    epochOnDay(yesterday, yHhmm)?.let { slot.copy(hhmm = yHhmm) to it }
+                }
+                else -> nextOccurrenceMs(slot.hhmm, nowMs)
+                    ?.let { slot to (it - 24L * 60 * 60 * 1000) }
+            }
         }.filter { it.second <= nowMs }.maxByOrNull { it.second }
+    }
 
     fun isArabicUi(context: Context): Boolean =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -162,10 +223,14 @@ object PrayerAlarmStore {
         return cal.timeInMillis
     }
 
-    /** The genuinely next slot (countdown includes Sunrise, like the UI). */
+    /** The genuinely next slot (countdown includes Sunrise, like the UI).
+     *  After Isha this is tomorrow's Fajr at tomorrow's calculated time. */
     fun nextSlot(context: Context, nowMs: Long = System.currentTimeMillis()): Pair<Slot, Long>? =
         slots(context)
-            .mapNotNull { slot -> nextOccurrenceMs(slot.hhmm, nowMs)?.let { slot to it } }
+            .mapNotNull { slot ->
+                nextOccurrenceForSlot(context, slot, nowMs)
+                    ?.let { (hhmm, at) -> slot.copy(hhmm = hhmm) to at }
+            }
             .minByOrNull { it.second }
 
     /** Rebuild everything from stored state: adhan alarms + countdown. */
@@ -175,8 +240,8 @@ object PrayerAlarmStore {
         if (all.isEmpty()) return
         if (adhanEnabled(context)) {
             all.filter { it.isAdhan }.forEach { slot ->
-                nextOccurrenceMs(slot.hhmm)?.let { at ->
-                    AdhanScheduler.arm(context, slot.id, slot.ar, slot.en, slot.hhmm, at)
+                nextOccurrenceForSlot(context, slot)?.let { (hhmm, at) ->
+                    AdhanScheduler.arm(context, slot.id, slot.ar, slot.en, hhmm, at)
                 }
             }
         }

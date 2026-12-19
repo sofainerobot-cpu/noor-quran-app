@@ -1,13 +1,19 @@
 package com.example
 
+import android.Manifest
 import android.content.Context
+import android.content.pm.PackageManager
+import android.os.Build
 import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -60,6 +66,7 @@ import com.example.ui.components.LightConfettiOverlay
 import com.example.ui.components.NavTabSpec
 import com.example.ui.components.NoorQuranSplashOverlay
 import com.example.ui.components.RandomAyahDialog
+import com.example.ui.screens.AdminPanelScreen
 import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.LibraryScreen
 import com.example.ui.screens.PrayerScreen
@@ -96,6 +103,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.example.update.UpdateDownloadProgress
 import kotlin.math.sqrt
 
@@ -145,10 +153,63 @@ fun QuranAppRoot(
     val context = LocalContext.current
     var showSplash by rememberSaveable { mutableStateOf(true) }
     var availableUpdate by remember { mutableStateOf<AppUpdateInfo?>(null) }
+    // Session-only dismissal of the optional update prompt; it returns
+    // on the next launch. Mandatory updates cannot be dismissed.
+    var dismissedUpdateCode by remember { mutableStateOf(0L) }
+    var showAdminPanel by remember { mutableStateOf(false) }
+    val remoteConfig by com.example.admin.RemoteConfigStore.config.collectAsStateWithLifecycle()
+    val remotePrimary = remember(remoteConfig.primaryColorHex) {
+        val hex = remoteConfig.primaryColorHex.trim().removePrefix("#")
+        if (hex.length == 6) {
+            runCatching {
+                androidx.compose.ui.graphics.Color(
+                    android.graphics.Color.parseColor("#$hex")
+                )
+            }.getOrNull()
+        } else null
+    }
+    // Ask for notification permission once (owner pushes + adhan need it);
+    // never nag again — the prayer toggles re-ask in context if needed.
+    val notifPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { }
     LaunchedEffect(Unit) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(
+                context, Manifest.permission.POST_NOTIFICATIONS
+            ) != PackageManager.PERMISSION_GRANTED
+        ) {
+            val prefs = context.getSharedPreferences("admin_notifications", Context.MODE_PRIVATE)
+            if (!prefs.getBoolean("notif_permission_asked", false)) {
+                prefs.edit().putBoolean("notif_permission_asked", true).apply()
+                notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
+        }
         AppUpdateChecker.schedulePeriodicCheck(context)
         availableUpdate = AppUpdateChecker.check(context)
     }
+    // Admin-panel update (config/app) takes precedence over the GitHub
+    // version.json check; both feed the same dialog/download flow.
+    // The professional branch only installs GitHub-hosted APKs, so a
+    // remote update pointing elsewhere is ignored rather than trapping
+    // the user in a mandatory prompt that can never download.
+    val remoteUpdate = remember(remoteConfig, context) {
+        if (remoteConfig.updateVersionCode > AppUpdateChecker.currentVersionCode(context) &&
+            AppUpdateChecker.isAllowedApkUrl(remoteConfig.updateApkUrl.trim())
+        ) {
+            AppUpdateInfo(
+                versionCode = remoteConfig.updateVersionCode,
+                versionName = remoteConfig.updateVersionName
+                    .ifBlank { remoteConfig.updateVersionCode.toString() },
+                apkUrl = remoteConfig.updateApkUrl.trim(),
+                notes = remoteConfig.updateMessage.lines()
+                    .map { it.trim() }.filter { it.isNotEmpty() },
+                mandatory = remoteConfig.updateMandatory
+            )
+        } else null
+    }
+    val effectiveUpdate = (remoteUpdate ?: availableUpdate)
+        ?.takeIf { it.mandatory || it.versionCode != dismissedUpdateCode }
 
     val timeOfDayReflection = remember(isArabicUi) { viewModel.currentTimeOfDayReflection() }
     val isFriday = remember { viewModel.isFridayMode() }
@@ -195,7 +256,8 @@ fun QuranAppRoot(
     QuranAppTheme(
         themeMode = settings.themeMode,
         accentStyle = settings.accentStyle,
-        isArabicUi = isArabicUi
+        isArabicUi = isArabicUi,
+        remotePrimary = remotePrimary
     ) {
         CompositionLocalProvider(
             LocalLayoutDirection provides layoutDirection,
@@ -348,6 +410,7 @@ fun QuranAppRoot(
                                     settings = settings,
                                     strings = strings,
                                     isArabicUi = isArabicUi,
+                                    remoteConfig = remoteConfig,
                                     searchQuery = homeSearch,
                                     downloadedSurahs = downloadedSurahs,
                                     dailyVerse = viewModel.dailyVerse,
@@ -503,8 +566,18 @@ fun QuranAppRoot(
                         onPageTurnSoundChange = { viewModel.setPageTurnSound(it) },
                         onButtonClickSoundChange = { viewModel.setButtonClickSound(it) },
                         onAdhanSoundChange = { viewModel.setAdhanSound(it) },
-                        onAdhanVoiceChange = { viewModel.setAdhanVoice(it) }
+                        onAdhanVoiceChange = { viewModel.setAdhanVoice(it) },
+                        onOpenAdminPanel = {
+                            viewModel.openSettings(false)
+                            showAdminPanel = true
+                        },
+                        remoteUpdateMessage = remoteConfig.updateMessage,
+                        remoteUpdateLink = remoteConfig.updateLink.ifBlank { remoteConfig.updateApkUrl }
                     )
+                }
+
+                if (showAdminPanel) {
+                    AdminPanelScreen(onClose = { showAdminPanel = false })
                 }
 
                 randomAyahPopup?.let { verse ->
@@ -524,7 +597,7 @@ fun QuranAppRoot(
                     onFinished = { viewModel.clearCelebration() }
                 )
 
-                availableUpdate?.let { update ->
+                effectiveUpdate?.let { update ->
                     var downloading by remember(update.versionCode) { mutableStateOf(false) }
                     var progress by remember(update.versionCode) { mutableStateOf<UpdateDownloadProgress?>(null) }
                     var apkSize by remember(update.versionCode) { mutableStateOf(0L) }
@@ -543,7 +616,17 @@ fun QuranAppRoot(
                         bps < 1048576L -> String.format(java.util.Locale.US, "%.0f KB/s", bps / 1024.0)
                         else -> String.format(java.util.Locale.US, "%.1f MB/s", bps / 1048576.0)
                     }
-                    Dialog(onDismissRequest = { if (!downloading) availableUpdate = null }) {
+                    Dialog(
+                        onDismissRequest = {
+                            if (!downloading && !update.mandatory) {
+                                dismissedUpdateCode = update.versionCode
+                            }
+                        },
+                        properties = DialogProperties(
+                            dismissOnBackPress = !update.mandatory,
+                            dismissOnClickOutside = !update.mandatory
+                        )
+                    ) {
                         Card(
                             shape = RoundedCornerShape(28.dp),
                             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -703,7 +786,7 @@ fun QuranAppRoot(
                                         if (ready != null) {
                                             when (AppUpdateChecker.installApk(context, ready)) {
                                                 AppUpdateChecker.InstallResult.NEED_PERMISSION -> needPermission = true
-                                                AppUpdateChecker.InstallResult.STARTED -> { needPermission = false; availableUpdate = null }
+                                                AppUpdateChecker.InstallResult.STARTED -> { needPermission = false; dismissedUpdateCode = update.versionCode }
                                                 AppUpdateChecker.InstallResult.FAILED -> updateError = true
                                             }
                                         } else {
@@ -715,7 +798,7 @@ fun QuranAppRoot(
                                                     downloadedFile = file; downloading = false
                                                     when (AppUpdateChecker.installApk(context, file)) {
                                                         AppUpdateChecker.InstallResult.NEED_PERMISSION -> needPermission = true
-                                                        AppUpdateChecker.InstallResult.STARTED -> availableUpdate = null
+                                                        AppUpdateChecker.InstallResult.STARTED -> dismissedUpdateCode = update.versionCode
                                                         AppUpdateChecker.InstallResult.FAILED -> updateError = true
                                                     }
                                                 }.onFailure {
@@ -735,9 +818,9 @@ fun QuranAppRoot(
                                         fontWeight = FontWeight.Bold
                                     )
                                 }
-                                if (!downloading) {
+                                if (!downloading && !update.mandatory) {
                                     Spacer(Modifier.height(6.dp))
-                                    TextButton(onClick = { availableUpdate = null }) {
+                                    TextButton(onClick = { dismissedUpdateCode = update.versionCode }) {
                                         Text(if (isArabicUi) "لاحقًا" else "Later")
                                     }
                                 }

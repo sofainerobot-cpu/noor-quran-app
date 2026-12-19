@@ -43,6 +43,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -90,7 +91,10 @@ fun SettingsSheet(
     onPageTurnSoundChange: (Boolean) -> Unit,
     onButtonClickSoundChange: (Boolean) -> Unit,
     onAdhanSoundChange: (Boolean) -> Unit,
-    onAdhanVoiceChange: (String) -> Unit
+    onAdhanVoiceChange: (String) -> Unit,
+    onOpenAdminPanel: () -> Unit = {},
+    remoteUpdateMessage: String = "",
+    remoteUpdateLink: String = ""
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true, confirmValueChange = { it != SheetValue.Hidden })
     var showReciterSheet by remember { mutableStateOf(false) }
@@ -749,6 +753,38 @@ fun SettingsSheet(
                         )
                     }
                     updateStatus?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+                    if (remoteUpdateMessage.isNotBlank()) {
+                        Text(
+                            text = remoteUpdateMessage,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    if (remoteUpdateLink.isNotBlank()) {
+                        TextButton(onClick = {
+                            runCatching {
+                                ctx.startActivity(
+                                    android.content.Intent(
+                                        android.content.Intent.ACTION_VIEW,
+                                        android.net.Uri.parse(remoteUpdateLink)
+                                    )
+                                )
+                            }
+                        }) {
+                            Text(if (isArabicUi) "رابط التحديث" else "Update link")
+                        }
+                    }
+                    // Subtle owner entry; the panel itself is owner-only.
+                    Text(
+                        text = if (isArabicUi) "لوحة الإدارة" else "Admin panel",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onOpenAdminPanel() }
+                            .padding(vertical = 10.dp)
+                            .testTag("open_admin_panel")
+                    )
                 }
             }
         }

@@ -1002,11 +1002,17 @@ class QuranViewModel(application: Application) : AndroidViewModel(application) {
         }
 
         if (chosen == null) {
-            val parts = pt.fajr.split(":")
+            // After Isha: tomorrow's Fajr at tomorrow's calculated time,
+            // not today's Fajr clock time repeated.
+            val tomorrowFajr = com.example.prayer.PrayerAlarmStore.computeForDate(
+                getApplication(),
+                Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, 1) }
+            )?.fajr?.substringBefore(" ")?.trim()?.takeIf { it.contains(":") } ?: pt.fajr
+            val parts = tomorrowFajr.split(":")
             val h = parts.getOrNull(0)?.toIntOrNull() ?: 5
             val m = parts.getOrNull(1)?.toIntOrNull() ?: 0
             val fajrSec = h * 3600 + m * 60
-            chosen = slots.first()
+            chosen = slots.first().copy(hhmm = tomorrowFajr)
             diffSec = (86400 - nowSec) + fajrSec
         }
 

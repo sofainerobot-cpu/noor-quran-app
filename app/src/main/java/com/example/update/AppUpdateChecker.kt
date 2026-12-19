@@ -30,7 +30,7 @@ data class UpdateDownloadProgress(
     val bytesPerSecond: Long
 )
 
-data class AppUpdateInfo(val versionCode: Long, val versionName: String, val apkUrl: String = AppUpdateChecker.APK_URL, val notes: List<String> = emptyList(), val notesEn: List<String> = emptyList())
+data class AppUpdateInfo(val versionCode: Long, val versionName: String, val apkUrl: String = AppUpdateChecker.APK_URL, val notes: List<String> = emptyList(), val notesEn: List<String> = emptyList(), val mandatory: Boolean = false)
 
 /**
  * Update check against version.json in the app's GitHub repo. When a newer
@@ -42,10 +42,10 @@ data class AppUpdateInfo(val versionCode: Long, val versionName: String, val apk
  */
 object AppUpdateChecker {
     const val APK_URL =
-        "https://github.com/sofainerobot-cpu/noor-quran-app/releases/download/apk-latest/noor-quran.apk"
+        "https://github.com/sofainerobot/noor-quran-app/releases/download/apk-latest/noor-quran.apk"
     const val EXTRA_OPEN_UPDATE = "open_update"
     private const val VERSION_URL =
-        "https://raw.githubusercontent.com/sofainerobot-cpu/noor-quran-app/main/version.json"
+        "https://raw.githubusercontent.com/sofainerobot/noor-quran-app/professional-redesign/version.json"
     private const val PREFS = "app_update"
     private const val KEY_LAST_CHECK = "last_check_ms"
     private const val KEY_NOTIFIED_CODE = "notified_code"

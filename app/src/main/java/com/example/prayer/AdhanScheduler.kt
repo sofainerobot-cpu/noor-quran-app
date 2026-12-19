@@ -41,7 +41,7 @@ object AdhanScheduler {
         )
 
         for (slot in slots) {
-            val clean = slot.hhmm.substringBefore(" ").trim()
+            var clean = slot.hhmm.substringBefore(" ").trim()
             val parts = clean.split(":")
             if (parts.size < 2) continue
             val hour = parts[0].toIntOrNull() ?: continue
@@ -52,9 +52,32 @@ object AdhanScheduler {
                 set(Calendar.MINUTE, min)
                 set(Calendar.SECOND, 0)
                 set(Calendar.MILLISECOND, 0)
-                if (timeInMillis <= System.currentTimeMillis()) {
+            }
+            if (target.timeInMillis <= System.currentTimeMillis()) {
+                // Already passed today: arm tomorrow at tomorrow's
+                // calculated time, not today's clock time repeated.
+                val tomorrow = Calendar.getInstance().apply {
                     add(Calendar.DAY_OF_YEAR, 1)
                 }
+                PrayerAlarmStore.computeForDate(context, tomorrow)?.let { t ->
+                    val tomorrowTime = when (slot.id) {
+                        201 -> t.fajr
+                        202 -> t.dhuhr
+                        203 -> t.asr
+                        204 -> t.maghrib
+                        205 -> t.isha
+                        else -> clean
+                    }.substringBefore(" ").trim()
+                    val tp = tomorrowTime.split(":")
+                    val th = tp.getOrNull(0)?.toIntOrNull()
+                    val tm = tp.getOrNull(1)?.toIntOrNull()
+                    if (th != null && tm != null) {
+                        clean = tomorrowTime
+                        target.set(Calendar.HOUR_OF_DAY, th)
+                        target.set(Calendar.MINUTE, tm)
+                    }
+                }
+                target.add(Calendar.DAY_OF_YEAR, 1)
             }
             arm(context, slot.id, slot.ar, slot.en, clean, target.timeInMillis)
         }

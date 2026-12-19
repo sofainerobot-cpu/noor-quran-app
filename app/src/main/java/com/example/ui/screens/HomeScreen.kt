@@ -109,6 +109,8 @@ import com.example.ui.components.NoorDivider
 import com.example.ui.components.NoorEyebrow
 import com.example.ui.components.NoorProgressRing
 import com.example.ui.components.NoorQuickAction
+import com.example.ui.components.NoorCardShape
+import com.example.ui.components.NoorPalette
 import com.example.ui.components.NoorSectionTitle
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Bookmarks
@@ -126,6 +128,7 @@ fun HomeScreen(
     settings: UserSettings,
     strings: AppStrings,
     isArabicUi: Boolean,
+    remoteConfig: com.example.admin.AppRemoteConfig = com.example.admin.AppRemoteConfig(),
     searchQuery: String,
     downloadedSurahs: Set<Int>,
     dailyVerse: ThematicVerseRef,
@@ -214,7 +217,7 @@ fun HomeScreen(
                             .clipToBounds()
                     ) {
                         Text(
-                            text = if (isArabicUi) "السلام عليكم" else "Assalamu alaikum",
+                            text = remoteConfig.appTitle.ifBlank { if (isArabicUi) "السلام عليكم" else "Assalamu alaikum" },
                             style = MaterialTheme.typography.headlineMedium,
                             fontFamily = if (isArabicUi) AmiriFontFamily else CairoFontFamily,
                             fontWeight = FontWeight.ExtraBold,
@@ -224,7 +227,7 @@ fun HomeScreen(
                             overflow = TextOverflow.Ellipsis
                         )
                         Text(
-                            text = if (isArabicUi) "نور القرآن • يومك مع كتاب الله" else "Noor Quran • Your day with the Quran",
+                            text = remoteConfig.appSubtitle.ifBlank { if (isArabicUi) "نور القرآن • يومك مع كتاب الله" else "Noor Quran • Your day with the Quran" },
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
@@ -244,6 +247,48 @@ fun HomeScreen(
                                 imageVector = Icons.Filled.Settings,
                                 contentDescription = strings.settingsTitle,
                                 tint = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Owner announcement (Firestore config/app): text and/or banner
+            // image, shown only when enabled in the admin panel.
+            if (remoteConfig.announcementEnabled &&
+                (remoteConfig.announcement.isNotBlank() ||
+                    remoteConfig.announcementImageUrl.isNotBlank())
+            ) {
+                item {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(NoorCardShape)
+                            .background(MaterialTheme.colorScheme.primaryContainer)
+                            .border(
+                                1.dp,
+                                NoorPalette.Champagne.copy(alpha = 0.55f),
+                                NoorCardShape
+                            )
+                            .padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        if (remoteConfig.announcementImageUrl.startsWith("https://")) {
+                            coil.compose.AsyncImage(
+                                model = remoteConfig.announcementImageUrl,
+                                contentDescription = null,
+                                contentScale = ContentScale.FillWidth,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(NoorCardShape)
+                            )
+                        }
+                        if (remoteConfig.announcement.isNotBlank()) {
+                            Text(
+                                text = remoteConfig.announcement,
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer
                             )
                         }
                     }
