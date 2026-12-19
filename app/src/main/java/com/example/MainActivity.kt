@@ -96,6 +96,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.example.update.UpdateDownloadProgress
 import kotlin.math.sqrt
 
@@ -158,6 +159,9 @@ fun QuranAppRoot(
     val context = LocalContext.current
     var showSplash by rememberSaveable { mutableStateOf(true) }
     var availableUpdate by remember { mutableStateOf<AppUpdateInfo?>(null) }
+    // Session-only dismissal of the optional update prompt; it returns
+    // on the next launch. Mandatory updates cannot be dismissed.
+    var dismissedUpdateCode by remember { mutableStateOf(0L) }
     var showAdminPanel by remember { mutableStateOf(false) }
     val remoteConfig by com.example.admin.RemoteConfigStore.config.collectAsStateWithLifecycle()
     val remotePrimary = remember(remoteConfig.primaryColorHex) {
@@ -174,6 +178,25 @@ fun QuranAppRoot(
         AppUpdateChecker.schedulePeriodicCheck(context)
         availableUpdate = AppUpdateChecker.check(context)
     }
+    // Admin-panel update (config/app) takes precedence over the GitHub
+    // version.json check; both feed the same dialog/download flow.
+    val remoteUpdate = remember(remoteConfig, context) {
+        if (remoteConfig.updateVersionCode > AppUpdateChecker.currentVersionCode(context) &&
+            remoteConfig.updateApkUrl.isNotBlank()
+        ) {
+            AppUpdateInfo(
+                versionCode = remoteConfig.updateVersionCode,
+                versionName = remoteConfig.updateVersionName
+                    .ifBlank { remoteConfig.updateVersionCode.toString() },
+                apkUrl = remoteConfig.updateApkUrl.trim(),
+                notes = remoteConfig.updateMessage.lines()
+                    .map { it.trim() }.filter { it.isNotEmpty() },
+                mandatory = remoteConfig.updateMandatory
+            )
+        } else null
+    }
+    val effectiveUpdate = (remoteUpdate ?: availableUpdate)
+        ?.takeIf { it.mandatory || it.versionCode != dismissedUpdateCode }
 
     val timeOfDayReflection = remember(isArabicUi) { viewModel.currentTimeOfDayReflection() }
     val isFriday = remember { viewModel.isFridayMode() }
@@ -530,7 +553,7 @@ fun QuranAppRoot(
                             showAdminPanel = true
                         },
                         remoteUpdateMessage = remoteConfig.updateMessage,
-                        remoteUpdateLink = remoteConfig.updateLink
+                        remoteUpdateLink = remoteConfig.updateLink.ifBlank { remoteConfig.updateApkUrl }
                     )
                 }
 
@@ -551,15 +574,15 @@ fun QuranAppRoot(
                     onFinished = { viewModel.clearCelebration() }
                 )
 
-                availableUpdate?.let { update ->
-                    var downloading by remember(update.versionCode) { mutableStateOf(false) }
-                    var progress by remember(update.versionCode) { mutableStateOf<UpdateDownloadProgress?>(null) }
-                    var apkSize by remember(update.versionCode) { mutableStateOf(0L) }
-                    var downloadedFile by remember(update.versionCode) { mutableStateOf<java.io.File?>(null) }
-                    var updateError by remember(update.versionCode) { mutableStateOf(false) }
-                    var needPermission by remember(update.versionCode) { mutableStateOf(false) }
+                effectiveUpdate?.let { update ->
+                    var downloading by remember(update.versionCode, update.apkUrl) { mutableStateOf(false) }
+                    var progress by remember(update.versionCode, update.apkUrl) { mutableStateOf<UpdateDownloadProgress?>(null) }
+                    var apkSize by remember(update.versionCode, update.apkUrl) { mutableStateOf(0L) }
+                    var downloadedFile by remember(update.versionCode, update.apkUrl) { mutableStateOf<java.io.File?>(null) }
+                    var updateError by remember(update.versionCode, update.apkUrl) { mutableStateOf(false) }
+                    var needPermission by remember(update.versionCode, update.apkUrl) { mutableStateOf(false) }
                     val updateScope = rememberCoroutineScope()
-                    LaunchedEffect(update.versionCode) {
+                    LaunchedEffect(update.versionCode, update.apkUrl) {
                         apkSize = AppUpdateChecker.fetchApkSize(update)
                     }
                     fun fmtMb(bytes: Long): String =
@@ -570,7 +593,18 @@ fun QuranAppRoot(
                         bps < 1048576L -> String.format(java.util.Locale.US, "%.0f KB/s", bps / 1024.0)
                         else -> String.format(java.util.Locale.US, "%.1f MB/s", bps / 1048576.0)
                     }
-                    Dialog(onDismissRequest = { if (!downloading) availableUpdate = null }) {
+                    Dialog(
+                        onDismissRequest = {
+                            if (!downloading && !update.mandatory) {
+                                dismissedUpdateCode = update.versionCode
+                                availableUpdate = null
+                            }
+                        },
+                        properties = DialogProperties(
+                            dismissOnBackPress = !update.mandatory,
+                            dismissOnClickOutside = false
+                        )
+                    ) {
                         Card(
                             shape = RoundedCornerShape(28.dp),
                             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -590,7 +624,7 @@ fun QuranAppRoot(
                                 }
                                 Spacer(Modifier.height(14.dp))
                                 Text(
-                                    if (isArabicUi) "تحديث جديد" else "New update",
+                                    if (isArabicUi) "يتوفر تحديث جديد" else "New update available",
                                     style = MaterialTheme.typography.headlineSmall,
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.onSurface,
@@ -730,7 +764,7 @@ fun QuranAppRoot(
                                         if (ready != null) {
                                             when (AppUpdateChecker.installApk(context, ready)) {
                                                 AppUpdateChecker.InstallResult.NEED_PERMISSION -> needPermission = true
-                                                AppUpdateChecker.InstallResult.STARTED -> { needPermission = false; availableUpdate = null }
+                                                AppUpdateChecker.InstallResult.STARTED -> { needPermission = false; dismissedUpdateCode = update.versionCode; availableUpdate = null }
                                                 AppUpdateChecker.InstallResult.FAILED -> updateError = true
                                             }
                                         } else {
@@ -742,7 +776,7 @@ fun QuranAppRoot(
                                                     downloadedFile = file; downloading = false
                                                     when (AppUpdateChecker.installApk(context, file)) {
                                                         AppUpdateChecker.InstallResult.NEED_PERMISSION -> needPermission = true
-                                                        AppUpdateChecker.InstallResult.STARTED -> availableUpdate = null
+                                                        AppUpdateChecker.InstallResult.STARTED -> { dismissedUpdateCode = update.versionCode; availableUpdate = null }
                                                         AppUpdateChecker.InstallResult.FAILED -> updateError = true
                                                     }
                                                 }.onFailure {
@@ -757,14 +791,17 @@ fun QuranAppRoot(
                                             downloading -> if (isArabicUi) "جارٍ التنزيل…" else "Downloading…"
                                             downloadedFile != null -> if (isArabicUi) "تثبيت الآن" else "Install now"
                                             updateError -> if (isArabicUi) "إعادة التنزيل" else "Retry"
-                                            else -> if (isArabicUi) "تحديث الآن" else "Update now"
+                                            else -> if (isArabicUi) "تحميل التحديث" else "Download update"
                                         },
                                         fontWeight = FontWeight.Bold
                                     )
                                 }
-                                if (!downloading) {
+                                if (!downloading && !update.mandatory) {
                                     Spacer(Modifier.height(6.dp))
-                                    TextButton(onClick = { availableUpdate = null }) {
+                                    TextButton(onClick = {
+                                        dismissedUpdateCode = update.versionCode
+                                        availableUpdate = null
+                                    }) {
                                         Text(if (isArabicUi) "لاحقًا" else "Later")
                                     }
                                 }

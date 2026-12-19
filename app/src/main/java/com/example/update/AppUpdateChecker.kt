@@ -30,7 +30,7 @@ data class UpdateDownloadProgress(
     val bytesPerSecond: Long
 )
 
-data class AppUpdateInfo(val versionCode: Long, val versionName: String, val apkUrl: String = AppUpdateChecker.APK_URL, val notes: List<String> = emptyList(), val notesEn: List<String> = emptyList())
+data class AppUpdateInfo(val versionCode: Long, val versionName: String, val apkUrl: String = AppUpdateChecker.APK_URL, val notes: List<String> = emptyList(), val notesEn: List<String> = emptyList(), val mandatory: Boolean = false)
 
 /**
  * Update check against version.json in the app's GitHub repo. When a newer

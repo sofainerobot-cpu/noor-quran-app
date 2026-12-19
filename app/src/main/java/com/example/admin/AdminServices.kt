@@ -34,7 +34,12 @@ data class AppRemoteConfig(
     val announcementEnabled: Boolean = false,
     val primaryColorHex: String = "",
     val updateMessage: String = "",
-    val updateLink: String = ""
+    val updateLink: String = "",
+    /** In-app update prompt (admin panel "التحديثات" section). 0/blank = off. */
+    val updateVersionCode: Long = 0L,
+    val updateVersionName: String = "",
+    val updateApkUrl: String = "",
+    val updateMandatory: Boolean = false
 )
 
 /** Live listener on `config/app`; falls back to defaults when offline/absent. */
@@ -58,7 +63,11 @@ object RemoteConfigStore {
                             announcementEnabled = snapshot.getBoolean("announcementEnabled") ?: false,
                             primaryColorHex = snapshot.getString("primaryColorHex").orEmpty(),
                             updateMessage = snapshot.getString("updateMessage").orEmpty(),
-                            updateLink = snapshot.getString("updateLink").orEmpty()
+                            updateLink = snapshot.getString("updateLink").orEmpty(),
+                            updateVersionCode = snapshot.getLong("updateVersionCode") ?: 0L,
+                            updateVersionName = snapshot.getString("updateVersionName").orEmpty(),
+                            updateApkUrl = snapshot.getString("updateApkUrl").orEmpty(),
+                            updateMandatory = snapshot.getBoolean("updateMandatory") ?: false
                         )
                     }
                 }

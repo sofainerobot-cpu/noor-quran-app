@@ -34,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.example.admin.AdminNotifications
 import com.example.admin.FcmSender
@@ -214,6 +215,10 @@ private fun AdminPanelContent(
     var cfgColorHex by remember { mutableStateOf("") }
     var cfgUpdateMessage by remember { mutableStateOf("") }
     var cfgUpdateLink by remember { mutableStateOf("") }
+    var cfgUpdateVersionCode by remember { mutableStateOf("") }
+    var cfgUpdateVersionName by remember { mutableStateOf("") }
+    var cfgUpdateApkUrl by remember { mutableStateOf("") }
+    var cfgUpdateMandatory by remember { mutableStateOf(false) }
     var savingConfig by remember { mutableStateOf(false) }
     var configStatus by remember { mutableStateOf<String?>(null) }
 
@@ -253,6 +258,11 @@ private fun AdminPanelContent(
                     cfgColorHex = doc.getString("primaryColorHex").orEmpty()
                     cfgUpdateMessage = doc.getString("updateMessage").orEmpty()
                     cfgUpdateLink = doc.getString("updateLink").orEmpty()
+                    cfgUpdateVersionCode =
+                        (doc.getLong("updateVersionCode") ?: 0L).takeIf { it > 0L }?.toString() ?: ""
+                    cfgUpdateVersionName = doc.getString("updateVersionName").orEmpty()
+                    cfgUpdateApkUrl = doc.getString("updateApkUrl").orEmpty()
+                    cfgUpdateMandatory = doc.getBoolean("updateMandatory") ?: false
                 }
             }
     }
@@ -599,19 +609,78 @@ private fun AdminPanelContent(
                 modifier = Modifier.fillMaxWidth()
             )
         }
+        item { HorizontalDivider() }
+        item {
+            val ctx = LocalContext.current
+            Text(
+                "التحديثات",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.primary
+            )
+            Text(
+                "عند إدخال رقم إصدار أكبر من إصدار المستخدم مع رابط APK، تظهر له نافذة " +
+                    "«يتوفر تحديث جديد» عند فتح التطبيق ويحمّل التحديث من داخله. " +
+                    "إصدار هذا التطبيق الحالي: " +
+                    "${com.example.update.AppUpdateChecker.currentVersionName(ctx)} " +
+                    "(رقم ${com.example.update.AppUpdateChecker.currentVersionCode(ctx)}). " +
+                    "اترك رقم الإصدار فارغًا لإيقاف نافذة التحديث.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
         item {
             OutlinedTextField(
-                value = cfgUpdateMessage,
-                onValueChange = { cfgUpdateMessage = it },
-                label = { Text("رسالة تحديث في الإعدادات") },
+                value = cfgUpdateVersionCode,
+                onValueChange = { cfgUpdateVersionCode = it.filter { c -> c.isDigit() } },
+                label = { Text("رقم إصدار التحديث (versionCode)") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 modifier = Modifier.fillMaxWidth()
             )
         }
         item {
             OutlinedTextField(
+                value = cfgUpdateVersionName,
+                onValueChange = { cfgUpdateVersionName = it },
+                label = { Text("اسم إصدار التحديث مثال: 1.19") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+        item {
+            OutlinedTextField(
+                value = cfgUpdateApkUrl,
+                onValueChange = { cfgUpdateApkUrl = it },
+                label = { Text("رابط تحميل APK") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+        item {
+            OutlinedTextField(
+                value = cfgUpdateMessage,
+                onValueChange = { cfgUpdateMessage = it },
+                label = { Text("ما الجديد في هذا التحديث (سطر لكل نقطة)") },
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("تحديث إجباري (لا يمكن تأجيله)", style = MaterialTheme.typography.bodyLarge)
+                Switch(checked = cfgUpdateMandatory, onCheckedChange = { cfgUpdateMandatory = it })
+            }
+        }
+        item {
+            OutlinedTextField(
                 value = cfgUpdateLink,
                 onValueChange = { cfgUpdateLink = it },
-                label = { Text("رابط التحديث") },
+                label = { Text("رابط إضافي في الإعدادات (اختياري)") },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
                 modifier = Modifier.fillMaxWidth()
@@ -631,7 +700,11 @@ private fun AdminPanelContent(
                         "announcementEnabled" to cfgAnnouncementOn,
                         "primaryColorHex" to cfgColorHex.trim().removePrefix("#"),
                         "updateMessage" to cfgUpdateMessage.trim(),
-                        "updateLink" to cfgUpdateLink.trim()
+                        "updateLink" to cfgUpdateLink.trim(),
+                        "updateVersionCode" to (cfgUpdateVersionCode.trim().toLongOrNull() ?: 0L),
+                        "updateVersionName" to cfgUpdateVersionName.trim(),
+                        "updateApkUrl" to cfgUpdateApkUrl.trim(),
+                        "updateMandatory" to cfgUpdateMandatory
                     )
                     db.collection("config").document("app")
                         .set(data, SetOptions.merge())
