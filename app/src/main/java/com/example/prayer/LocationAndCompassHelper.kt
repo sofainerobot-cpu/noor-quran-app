@@ -32,7 +32,11 @@ object LocationAndCompassHelper {
 
     @SuppressLint("MissingPermission")
     suspend fun fetchCurrentGpsLocation(context: Context): Result<GpsCoordinateResult> {
-        val loc: Location? = tryFusedLocation(context) ?: tryPlatformLocationManager(context)
+        // Fused with a hard timeout (it can hang forever indoors with no
+        // fix), then live GPS/network updates, then any last-known fix.
+        val loc: Location? = kotlinx.coroutines.withTimeoutOrNull(20_000) { tryFusedLocation(context) }
+            ?: tryLivePlatformLocation(context)
+            ?: tryPlatformLocationManager(context)
         if (loc == null) {
             return Result.failure(Exception("Location unavailable. Enable GPS or choose city manually."))
         }
@@ -53,7 +57,7 @@ object LocationAndCompassHelper {
             val client = LocationServices.getFusedLocationProviderClient(context)
             val cts = CancellationTokenSource()
             cont.invokeOnCancellation { cts.cancel() }
-            client.getCurrentLocation(Priority.PRIORITY_BALANCED_POWER_ACCURACY, cts.token)
+            client.getCurrentLocation(Priority.PRIORITY_HIGH_ACCURACY, cts.token)
                 .addOnSuccessListener { location ->
                     if (location != null) {
                         if (cont.isActive) cont.resume(location)
@@ -87,6 +91,29 @@ object LocationAndCompassHelper {
             }
         }.getOrNull()
     }
+
+    @SuppressLint("MissingPermission")
+    private suspend fun tryLivePlatformLocation(context: Context): Location? =
+        kotlinx.coroutines.withTimeoutOrNull(15_000) {
+            suspendCancellableCoroutine { cont ->
+                runCatching {
+                    val lm = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
+                    val listener = object : android.location.LocationListener {
+                        override fun onLocationChanged(location: Location) {
+                            runCatching { lm.removeUpdates(this) }
+                            if (cont.isActive) cont.resume(location)
+                        }
+                        @Deprecated("deprecated") override fun onStatusChanged(p: String?, s: Int, e: android.os.Bundle?) {}
+                        override fun onProviderEnabled(p: String) {}
+                        override fun onProviderDisabled(p: String) {}
+                    }
+                    cont.invokeOnCancellation { runCatching { lm.removeUpdates(listener) } }
+                    listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)
+                        .filter { runCatching { lm.isProviderEnabled(it) }.getOrDefault(false) }
+                        .forEach { lm.requestLocationUpdates(it, 0L, 0f, listener, android.os.Looper.getMainLooper()) }
+                }.onFailure { if (cont.isActive) cont.resume(null) }
+            }
+        }
 
     @Suppress("DEPRECATION")
     private suspend fun reverseGeocodeCity(
