@@ -155,7 +155,12 @@ fun QuranAppRoot(
     var availableUpdate by remember { mutableStateOf<AppUpdateInfo?>(null) }
     // Session-only dismissal of the optional update prompt; it returns
     // on the next launch. Mandatory updates cannot be dismissed.
-    var dismissedUpdateCode by remember { mutableStateOf(0L) }
+    var dismissedUpdateCode by remember {
+        mutableStateOf(
+            context.getSharedPreferences("app_update", Context.MODE_PRIVATE)
+                .getLong("dismissed_code", 0L)
+        )
+    }
     var showAdminPanel by remember { mutableStateOf(false) }
     val remoteConfig by com.example.admin.RemoteConfigStore.config.collectAsStateWithLifecycle()
     val remotePrimary = remember(remoteConfig.primaryColorHex) {
@@ -673,6 +678,8 @@ fun QuranAppRoot(
                         onDismissRequest = {
                             if (!downloading && !update.mandatory) {
                                 dismissedUpdateCode = update.versionCode
+                                context.getSharedPreferences("app_update", Context.MODE_PRIVATE)
+                                    .edit().putLong("dismissed_code", update.versionCode).apply()
                             }
                         },
                         properties = DialogProperties(
@@ -839,7 +846,9 @@ fun QuranAppRoot(
                                         if (ready != null) {
                                             when (AppUpdateChecker.installApk(context, ready)) {
                                                 AppUpdateChecker.InstallResult.NEED_PERMISSION -> needPermission = true
-                                                AppUpdateChecker.InstallResult.STARTED -> { needPermission = false; dismissedUpdateCode = update.versionCode }
+                                                AppUpdateChecker.InstallResult.STARTED -> { needPermission = false; dismissedUpdateCode = update.versionCode
+                                context.getSharedPreferences("app_update", Context.MODE_PRIVATE)
+                                    .edit().putLong("dismissed_code", update.versionCode).apply() }
                                                 AppUpdateChecker.InstallResult.FAILED -> updateError = true
                                             }
                                         } else {
@@ -852,6 +861,8 @@ fun QuranAppRoot(
                                                     when (AppUpdateChecker.installApk(context, file)) {
                                                         AppUpdateChecker.InstallResult.NEED_PERMISSION -> needPermission = true
                                                         AppUpdateChecker.InstallResult.STARTED -> dismissedUpdateCode = update.versionCode
+                                context.getSharedPreferences("app_update", Context.MODE_PRIVATE)
+                                    .edit().putLong("dismissed_code", update.versionCode).apply()
                                                         AppUpdateChecker.InstallResult.FAILED -> updateError = true
                                                     }
                                                 }.onFailure {
@@ -873,7 +884,9 @@ fun QuranAppRoot(
                                 }
                                 if (!downloading && !update.mandatory) {
                                     Spacer(Modifier.height(6.dp))
-                                    TextButton(onClick = { dismissedUpdateCode = update.versionCode }) {
+                                    TextButton(onClick = { dismissedUpdateCode = update.versionCode
+                                context.getSharedPreferences("app_update", Context.MODE_PRIVATE)
+                                    .edit().putLong("dismissed_code", update.versionCode).apply() }) {
                                         Text(if (isArabicUi) "لاحقًا" else "Later")
                                     }
                                 }
