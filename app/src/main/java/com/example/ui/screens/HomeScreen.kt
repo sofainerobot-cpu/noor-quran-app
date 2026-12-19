@@ -273,6 +273,41 @@ fun HomeScreen(
                 }
             }
 
+            if (remoteConfig.dailyText.isNotBlank()) {
+                item {
+                    Text(
+                        text = remoteConfig.dailyText,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier.fillMaxWidth().clip(NoorCardShape)
+                            .background(MaterialTheme.colorScheme.primaryContainer)
+                            .border(1.dp, NoorPalette.Champagne.copy(alpha = 0.55f), NoorCardShape)
+                            .padding(16.dp)
+                    )
+                }
+            }
+            if (remoteConfig.homeButtonEnabled && remoteConfig.homeButtonText.isNotBlank() &&
+                remoteConfig.homeButtonUrl.startsWith("https://")
+            ) {
+                item {
+                    val ctx = androidx.compose.ui.platform.LocalContext.current
+                    androidx.compose.material3.Button(
+                        onClick = {
+                            runCatching {
+                                ctx.startActivity(
+                                    android.content.Intent(
+                                        android.content.Intent.ACTION_VIEW,
+                                        android.net.Uri.parse(remoteConfig.homeButtonUrl)
+                                    )
+                                )
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text(remoteConfig.homeButtonText) }
+                }
+            }
+
             // Owner announcement (Firestore config/app): text and/or banner
             // image, shown only when enabled in the admin panel.
             if (remoteConfig.announcementEnabled &&

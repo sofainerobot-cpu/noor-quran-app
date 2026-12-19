@@ -208,6 +208,21 @@ fun QuranAppRoot(
             )
         } else null
     }
+    // Maintenance / banned-device / welcome (admin remote config).
+    val myDeviceId = remember(context) {
+        com.example.admin.AdminNotifications.deviceId(context)
+    }
+    val isBanned = myDeviceId in remoteConfig.bannedDeviceIds
+    var welcomeShown by remember { mutableStateOf(false) }
+    LaunchedEffect(remoteConfig.welcomeEnabled, remoteConfig.welcomeText) {
+        val prefs = context.getSharedPreferences("admin_notifications", Context.MODE_PRIVATE)
+        if (remoteConfig.welcomeEnabled && remoteConfig.welcomeText.isNotBlank() &&
+            !prefs.getBoolean("welcome_shown", false)
+        ) {
+            welcomeShown = true
+            prefs.edit().putBoolean("welcome_shown", true).apply()
+        }
+    }
     val effectiveUpdate = (remoteUpdate ?: availableUpdate)
         ?.takeIf { it.mandatory || it.versionCode != dismissedUpdateCode }
 
@@ -576,6 +591,44 @@ fun QuranAppRoot(
                     )
                 }
 
+                if (welcomeShown && remoteConfig.welcomeText.isNotBlank()) {
+                    androidx.compose.material3.AlertDialog(
+                        onDismissRequest = { welcomeShown = false },
+                        title = { Text(if (isArabicUi) "🌙 أهلًا بك في نور القرآن" else "🌙 Welcome to Noor Quran") },
+                        text = { Text(remoteConfig.welcomeText) },
+                        confirmButton = {
+                            androidx.compose.material3.TextButton(onClick = { welcomeShown = false }) {
+                                Text(if (isArabicUi) "بارك الله فيك" else "OK")
+                            }
+                        }
+                    )
+                }
+                if ((remoteConfig.maintenanceEnabled || isBanned) && !showAdminPanel) {
+                    Box(
+                        modifier = Modifier.fillMaxSize()
+                            .background(MaterialTheme.colorScheme.background)
+                            .padding(28.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Text("🌙", style = MaterialTheme.typography.headlineLarge)
+                            Text(
+                                if (isBanned) {
+                                    if (isArabicUi) "هذا الجهاز محظور من استعمال التطبيق."
+                                    else "This device is banned from using the app."
+                                } else remoteConfig.maintenanceMessage.ifBlank {
+                                    if (isArabicUi) "التطبيق في صيانة مؤقتة، عد قريبًا بإذن الله."
+                                    else "The app is under temporary maintenance."
+                                },
+                                style = MaterialTheme.typography.titleMedium,
+                                textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                            )
+                        }
+                    }
+                }
                 if (showAdminPanel) {
                     AdminPanelScreen(onClose = { showAdminPanel = false })
                 }

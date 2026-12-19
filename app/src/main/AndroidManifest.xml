@@ -64,6 +64,10 @@
             </intent-filter>
         </receiver>
 
+        <receiver
+            android:name=".admin.AdminScheduledReceiver"
+            android:exported="false" />
+
         <service
             android:name=".admin.NoorMessagingService"
             android:exported="false">

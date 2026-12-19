@@ -46,7 +46,16 @@ data class AppRemoteConfig(
     val topBannerText: String = "",
     val topBannerEnabled: Boolean = false,
     /** Epoch ms when the top banner stops showing; 0 = always. */
-    val topBannerUntilMs: Long = 0L
+    val topBannerUntilMs: Long = 0L,
+    val welcomeText: String = "",
+    val welcomeEnabled: Boolean = false,
+    val homeButtonText: String = "",
+    val homeButtonUrl: String = "",
+    val homeButtonEnabled: Boolean = false,
+    val maintenanceEnabled: Boolean = false,
+    val maintenanceMessage: String = "",
+    val dailyText: String = "",
+    val bannedDeviceIds: List<String> = emptyList()
 )
 
 /** Live listener on `config/app`; falls back to defaults when offline/absent. */
@@ -78,7 +87,17 @@ object RemoteConfigStore {
                             updateMandatory = snapshot.getBoolean("updateMandatory") ?: false,
                             topBannerText = snapshot.getString("topBannerText").orEmpty(),
                             topBannerEnabled = snapshot.getBoolean("topBannerEnabled") ?: false,
-                            topBannerUntilMs = snapshot.getLong("topBannerUntilMs") ?: 0L
+                            topBannerUntilMs = snapshot.getLong("topBannerUntilMs") ?: 0L,
+                            welcomeText = snapshot.getString("welcomeText").orEmpty(),
+                            welcomeEnabled = snapshot.getBoolean("welcomeEnabled") ?: false,
+                            homeButtonText = snapshot.getString("homeButtonText").orEmpty(),
+                            homeButtonUrl = snapshot.getString("homeButtonUrl").orEmpty(),
+                            homeButtonEnabled = snapshot.getBoolean("homeButtonEnabled") ?: false,
+                            maintenanceEnabled = snapshot.getBoolean("maintenanceEnabled") ?: false,
+                            maintenanceMessage = snapshot.getString("maintenanceMessage").orEmpty(),
+                            dailyText = snapshot.getString("dailyText").orEmpty(),
+                            bannedDeviceIds = (snapshot.get("bannedDeviceIds") as? List<*>)
+                                ?.mapNotNull { it as? String } ?: emptyList()
                         )
                     }
                 }
@@ -203,7 +222,15 @@ object AdminNotifications {
                         val target = doc.get("target")
                         val forMe = target == "all" ||
                             (target is List<*> && target.contains(myId))
-                        if (forMe) {
+                        val scheduledMs = doc.getLong("scheduledAtMs") ?: 0L
+                        if (forMe && scheduledMs > System.currentTimeMillis()) {
+                            scheduleNotification(
+                                context, doc.id,
+                                doc.getString("title").orEmpty(),
+                                doc.getString("body").orEmpty(),
+                                doc.getString("link").orEmpty(), scheduledMs
+                            )
+                        } else if (forMe) {
                             showNotification(
                                 context,
                                 doc.id,
@@ -219,6 +246,23 @@ object AdminNotifications {
                     }
                 }
         }.getOrNull()
+    }
+
+    fun scheduleNotification(
+        context: Context, docId: String, title: String, body: String, link: String, atMs: Long
+    ) {
+        runCatching {
+            val intent = Intent(context, AdminScheduledReceiver::class.java).apply {
+                putExtra("id", docId); putExtra("title", title)
+                putExtra("body", body); putExtra("link", link)
+            }
+            val pending = PendingIntent.getBroadcast(
+                context, docId.hashCode(), intent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            val am = context.getSystemService(Context.ALARM_SERVICE) as android.app.AlarmManager
+            am.setAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP, atMs, pending)
+        }
     }
 
     /**
@@ -281,5 +325,18 @@ object AdminNotifications {
         val trimmed = if (shown.size > 200) shown.toList().takeLast(100).toSet() else shown
         prefs.edit().putStringSet(KEY_SHOWN_IDS, trimmed).apply()
         return true
+    }
+}
+
+
+class AdminScheduledReceiver : android.content.BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        AdminNotifications.showNotification(
+            context,
+            intent.getStringExtra("id").orEmpty(),
+            intent.getStringExtra("title").orEmpty(),
+            intent.getStringExtra("body").orEmpty(),
+            intent.getStringExtra("link").orEmpty()
+        )
     }
 }

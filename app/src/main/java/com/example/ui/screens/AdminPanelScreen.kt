@@ -380,6 +380,17 @@ private fun AdminPanelContent(
     var cfgTopBanner by remember { mutableStateOf("") }
     var cfgTopBannerOn by remember { mutableStateOf(false) }
     var cfgTopBannerHours by remember { mutableStateOf("") }
+    var cfgWelcome by remember { mutableStateOf("") }
+    var cfgWelcomeOn by remember { mutableStateOf(false) }
+    var cfgHomeBtnText by remember { mutableStateOf("") }
+    var cfgHomeBtnUrl by remember { mutableStateOf("") }
+    var cfgHomeBtnOn by remember { mutableStateOf(false) }
+    var cfgMaintenanceOn by remember { mutableStateOf(false) }
+    var cfgMaintenanceMsg by remember { mutableStateOf("") }
+    var cfgDailyText by remember { mutableStateOf("") }
+    var cfgBanned by remember { mutableStateOf("") }
+    var backupText by remember { mutableStateOf("") }
+    var notifDelayHours by remember { mutableStateOf("") }
     var savingConfig by remember { mutableStateOf(false) }
     var configStatus by remember { mutableStateOf<String?>(null) }
 
@@ -427,6 +438,16 @@ private fun AdminPanelContent(
                     cfgUpdateMandatory = doc.getBoolean("updateMandatory") ?: false
                     cfgTopBanner = doc.getString("topBannerText").orEmpty()
                     cfgTopBannerOn = doc.getBoolean("topBannerEnabled") ?: false
+                    cfgWelcome = doc.getString("welcomeText").orEmpty()
+                    cfgWelcomeOn = doc.getBoolean("welcomeEnabled") ?: false
+                    cfgHomeBtnText = doc.getString("homeButtonText").orEmpty()
+                    cfgHomeBtnUrl = doc.getString("homeButtonUrl").orEmpty()
+                    cfgHomeBtnOn = doc.getBoolean("homeButtonEnabled") ?: false
+                    cfgMaintenanceOn = doc.getBoolean("maintenanceEnabled") ?: false
+                    cfgMaintenanceMsg = doc.getString("maintenanceMessage").orEmpty()
+                    cfgDailyText = doc.getString("dailyText").orEmpty()
+                    cfgBanned = ((doc.get("bannedDeviceIds") as? List<*>)
+                        ?.mapNotNull { it as? String } ?: emptyList()).joinToString(",")
                 }
             }
     }
@@ -451,12 +472,34 @@ private fun AdminPanelContent(
         }
 
         item {
+            AdminSection("إحصائيات") {
+                val now = System.currentTimeMillis()
+                val activeToday = devices.count { it.lastSeenMs > now - 86_400_000L }
+                val byVersion = devices.groupingBy { it.appVersion.ifBlank { "?" } }
+                    .eachCount().entries.sortedByDescending { it.value }
+                Text(
+                    "الأجهزة المسجلة: ${devices.size} • النشطة آخر 24 ساعة: $activeToday",
+                    style = MaterialTheme.typography.bodyMedium
+                )
+                byVersion.forEach { (version, count) ->
+                    Text("نسخة $version: $count جهاز", style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+
+        item {
             AdminSection("إرسال إشعار") {
                 AdminField(notifTitle, { notifTitle = it }, "عنوان الإشعار")
                 AdminField(notifBody, { notifBody = it }, "نص الإشعار", singleLine = false)
                 AdminField(
                     notifLink, { notifLink = it }, "رابط عند الضغط (اختياري)",
                     keyboardType = KeyboardType.Uri
+                )
+                AdminField(
+                    notifDelayHours,
+                    { notifDelayHours = it.filter { c -> c.isDigit() } },
+                    "جدولة الإرسال بعد كم ساعة (فارغ = الآن)",
+                    keyboardType = KeyboardType.Number
                 )
                 AdminSwitchRow("إرسال إلى الكل", sendToAll) { sendToAll = it }
                 if (!sendToAll) {
@@ -594,10 +637,20 @@ private fun AdminPanelContent(
                         "link" to link,
                         "target" to if (toAll) "all" else selectedIds.toList(),
                         "createdAt" to FieldValue.serverTimestamp(),
+                        "scheduledAtMs" to (notifDelayHours.trim().toLongOrNull()
+                            ?.takeIf { it > 0L }
+                            ?.let { System.currentTimeMillis() + it * 3_600_000L } ?: 0L),
                         "sentBy" to OWNER_EMAIL
                     )
+                    val scheduled = (data["scheduledAtMs"] as Long) > 0L
                     docRef.set(data)
                         .addOnSuccessListener {
+                            if (scheduled) {
+                                sending = false
+                                notifStatus = "تمت جدولة الإشعار ✅ سيظهر للمستخدمين في وقته."
+                                notifTitle = ""; notifBody = ""; notifLink = ""; notifDelayHours = ""
+                                return@addOnSuccessListener
+                            }
                             // Firestore doc is the fallback/history;
                             // now the real FCM push that arrives with
                             // the app process killed.
@@ -701,6 +754,15 @@ private fun AdminPanelContent(
                     "رابط صورة الإعلان (اختياري)",
                     keyboardType = KeyboardType.Uri
                 )
+                AdminField(cfgWelcome, { cfgWelcome = it }, "رسالة ترحيب للمستخدم الجديد (مرة واحدة)", singleLine = false)
+                AdminSwitchRow("إظهار رسالة الترحيب", cfgWelcomeOn) { cfgWelcomeOn = it }
+                AdminField(cfgDailyText, { cfgDailyText = it }, "آية أو حديث اليوم في الواجهة", singleLine = false)
+                AdminField(cfgHomeBtnText, { cfgHomeBtnText = it }, "نص زر الواجهة (قناتك أو بوتك)")
+                AdminField(cfgHomeBtnUrl, { cfgHomeBtnUrl = it }, "رابط زر الواجهة", keyboardType = KeyboardType.Uri)
+                AdminSwitchRow("إظهار زر الواجهة", cfgHomeBtnOn) { cfgHomeBtnOn = it }
+                AdminField(cfgMaintenanceMsg, { cfgMaintenanceMsg = it }, "رسالة وضع الصيانة", singleLine = false)
+                AdminSwitchRow("تفعيل وضع الصيانة لكل المستخدمين", cfgMaintenanceOn) { cfgMaintenanceOn = it }
+                AdminField(cfgBanned, { cfgBanned = it }, "أجهزة محظورة (معرفات مفصولة بفاصلة)", singleLine = false)
                 AdminField(
                     cfgColorHex, { cfgColorHex = it },
                     "اللون الأساسي بصيغة HEX مثال: 0E5A47"
@@ -770,7 +832,17 @@ private fun AdminPanelContent(
                         "topBannerEnabled" to cfgTopBannerOn,
                         "topBannerUntilMs" to (cfgTopBannerHours.trim().toLongOrNull()
                             ?.takeIf { it > 0L }
-                            ?.let { System.currentTimeMillis() + it * 3_600_000L } ?: 0L)
+                            ?.let { System.currentTimeMillis() + it * 3_600_000L } ?: 0L),
+                        "welcomeText" to cfgWelcome.trim(),
+                        "welcomeEnabled" to cfgWelcomeOn,
+                        "homeButtonText" to cfgHomeBtnText.trim(),
+                        "homeButtonUrl" to cfgHomeBtnUrl.trim(),
+                        "homeButtonEnabled" to cfgHomeBtnOn,
+                        "maintenanceEnabled" to cfgMaintenanceOn,
+                        "maintenanceMessage" to cfgMaintenanceMsg.trim(),
+                        "dailyText" to cfgDailyText.trim(),
+                        "bannedDeviceIds" to cfgBanned.split(",")
+                            .map { it.trim() }.filter { it.isNotEmpty() }
                     )
                     db.collection("config").document("app")
                         .set(data, SetOptions.merge())
@@ -785,6 +857,49 @@ private fun AdminPanelContent(
                 }
                 configStatus?.let {
                     Text(it, style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+        }
+
+        item {
+            val ctx = LocalContext.current
+            AdminSection(
+                "نسخة احتياطية من الإعدادات",
+                "انسخ الإعدادات الحالية واحتفظ بها، أو الصق نسخة سابقة واستعدها."
+            ) {
+                AdminField(backupText, { backupText = it }, "نص النسخة الاحتياطية", singleLine = false)
+                AdminPrimaryButton(text = "نسخ الإعدادات الحالية", enabled = true, busy = false) {
+                    val json = org.json.JSONObject(
+                        mapOf(
+                            "appTitle" to cfgTitle, "appSubtitle" to cfgSubtitle,
+                            "announcement" to cfgAnnouncement, "topBannerText" to cfgTopBanner,
+                            "welcomeText" to cfgWelcome, "dailyText" to cfgDailyText,
+                            "homeButtonText" to cfgHomeBtnText, "homeButtonUrl" to cfgHomeBtnUrl,
+                            "maintenanceMessage" to cfgMaintenanceMsg,
+                            "primaryColorHex" to cfgColorHex
+                        )
+                    ).toString()
+                    backupText = json
+                    val clipboard = ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE)
+                        as android.content.ClipboardManager
+                    clipboard.setPrimaryClip(android.content.ClipData.newPlainText("noor-admin-backup", json))
+                    configStatus = "تم نسخ النسخة الاحتياطية ✅"
+                }
+                AdminPrimaryButton(text = "استعادة النسخة الملصقة", enabled = backupText.isNotBlank(), busy = false) {
+                    runCatching {
+                        val json = org.json.JSONObject(backupText)
+                        cfgTitle = json.optString("appTitle")
+                        cfgSubtitle = json.optString("appSubtitle")
+                        cfgAnnouncement = json.optString("announcement")
+                        cfgTopBanner = json.optString("topBannerText")
+                        cfgWelcome = json.optString("welcomeText")
+                        cfgDailyText = json.optString("dailyText")
+                        cfgHomeBtnText = json.optString("homeButtonText")
+                        cfgHomeBtnUrl = json.optString("homeButtonUrl")
+                        cfgMaintenanceMsg = json.optString("maintenanceMessage")
+                        cfgColorHex = json.optString("primaryColorHex")
+                        configStatus = "تمت الاستعادة في الحقول، اضغط حفظ التغييرات لتطبيقها."
+                    }.onFailure { configStatus = "نص النسخة غير صالح." }
                 }
             }
         }
