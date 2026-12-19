@@ -123,10 +123,13 @@ object AppUpdateChecker {
         return update
     }
 
+    @Synchronized
     fun notifyIfNew(context: Context, update: AppUpdateInfo) {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         if (prefs.getLong(KEY_NOTIFIED_CODE, 0L) >= update.versionCode) return
-        prefs.edit().putLong(KEY_NOTIFIED_CODE, update.versionCode).apply()
+        // commit (not apply): parallel background/app-open checks must
+        // not all read the old value and notify for the same version.
+        prefs.edit().putLong(KEY_NOTIFIED_CODE, update.versionCode).commit()
         showNotification(context, update)
     }
 
