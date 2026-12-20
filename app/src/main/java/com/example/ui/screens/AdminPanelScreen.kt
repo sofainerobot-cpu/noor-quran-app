@@ -552,68 +552,6 @@ private fun AdminPanelContent(
         }
 
         item {
-            AdminSection("إعداد الإشعارات الفورية (FCM)") {
-                Text(
-                    when (fcmKeyConfigured) {
-                        true -> "مفتاح الإرسال محفوظ ✅ الإشعارات تصل حتى والتطبيق مغلق تمامًا."
-                        false -> "مفتاح الإرسال غير محفوظ بعد. بدونه يصل الإشعار فقط عند فتح التطبيق. " +
-                            "للحصول عليه: افتح Firebase Console ثم إعدادات المشروع (⚙️) ثم " +
-                            "حسابات الخدمة Service accounts ثم «إنشاء مفتاح خاص جديد» " +
-                            "Generate new private key، وافتح الملف المحمّل وانسخ محتواه كاملًا والصقه هنا."
-                        null -> "جارٍ التحقق من مفتاح الإرسال…"
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                AdminField(
-                    value = fcmKeyInput,
-                    onValueChange = { fcmKeyInput = it },
-                    label = if (fcmKeyConfigured == true) "استبدال مفتاح الإرسال (الصق JSON هنا)"
-                    else "الصق محتوى ملف المفتاح JSON هنا",
-                    singleLine = false,
-                    modifier = Modifier.height(110.dp)
-                )
-                OutlinedButton(
-                    enabled = !savingFcmKey && fcmKeyInput.isNotBlank(),
-                    shape = NoorPillShape,
-                    modifier = Modifier.fillMaxWidth(),
-                    onClick = {
-                        val pasted = fcmKeyInput.trim()
-                        if (!FcmSender.isValidServiceAccount(pasted)) {
-                            fcmKeyStatus = "المحتوى الملصق ليس ملف مفتاح صالحًا. انسخ محتوى الملف كاملًا كما هو."
-                        } else {
-                            savingFcmKey = true
-                            fcmKeyStatus = null
-                            db.collection("config").document("fcm_sender")
-                                .set(
-                                    mapOf<String, Any>(
-                                        "serviceAccountJson" to pasted,
-                                        "updatedAt" to FieldValue.serverTimestamp()
-                                    ),
-                                    SetOptions.merge()
-                                )
-                                .addOnSuccessListener {
-                                    savingFcmKey = false
-                                    fcmKeyConfigured = true
-                                    fcmKeyInput = ""
-                                    fcmKeyStatus = "تم حفظ مفتاح الإرسال ✅"
-                                }
-                                .addOnFailureListener {
-                                    savingFcmKey = false
-                                    fcmKeyStatus = "فشل الحفظ. تحقق من الاتصال وقواعد Firestore."
-                                }
-                        }
-                    }
-                ) {
-                    Text(if (savingFcmKey) "جارٍ الحفظ…" else "حفظ مفتاح الإرسال")
-                }
-                fcmKeyStatus?.let {
-                    Text(it, style = MaterialTheme.typography.bodyMedium)
-                }
-            }
-        }
-
-        item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 AdminPrimaryButton(
                     text = if (sending) "جارٍ الإرسال…" else "إرسال الإشعار",
@@ -717,6 +655,69 @@ private fun AdminPanelContent(
                         }
                 }
                 notifStatus?.let {
+                    Text(it, style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+        }
+
+
+        item {
+            AdminSection("إعداد الإشعارات الفورية (FCM)") {
+                Text(
+                    when (fcmKeyConfigured) {
+                        true -> "مفتاح الإرسال محفوظ ✅ الإشعارات تصل حتى والتطبيق مغلق تمامًا."
+                        false -> "مفتاح الإرسال غير محفوظ بعد. بدونه يصل الإشعار فقط عند فتح التطبيق. " +
+                            "للحصول عليه: افتح Firebase Console ثم إعدادات المشروع (⚙️) ثم " +
+                            "حسابات الخدمة Service accounts ثم «إنشاء مفتاح خاص جديد» " +
+                            "Generate new private key، وافتح الملف المحمّل وانسخ محتواه كاملًا والصقه هنا."
+                        null -> "جارٍ التحقق من مفتاح الإرسال…"
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                AdminField(
+                    value = fcmKeyInput,
+                    onValueChange = { fcmKeyInput = it },
+                    label = if (fcmKeyConfigured == true) "استبدال مفتاح الإرسال (الصق JSON هنا)"
+                    else "الصق محتوى ملف المفتاح JSON هنا",
+                    singleLine = false,
+                    modifier = Modifier.height(110.dp)
+                )
+                OutlinedButton(
+                    enabled = !savingFcmKey && fcmKeyInput.isNotBlank(),
+                    shape = NoorPillShape,
+                    modifier = Modifier.fillMaxWidth(),
+                    onClick = {
+                        val pasted = fcmKeyInput.trim()
+                        if (!FcmSender.isValidServiceAccount(pasted)) {
+                            fcmKeyStatus = "المحتوى الملصق ليس ملف مفتاح صالحًا. انسخ محتوى الملف كاملًا كما هو."
+                        } else {
+                            savingFcmKey = true
+                            fcmKeyStatus = null
+                            db.collection("config").document("fcm_sender")
+                                .set(
+                                    mapOf<String, Any>(
+                                        "serviceAccountJson" to pasted,
+                                        "updatedAt" to FieldValue.serverTimestamp()
+                                    ),
+                                    SetOptions.merge()
+                                )
+                                .addOnSuccessListener {
+                                    savingFcmKey = false
+                                    fcmKeyConfigured = true
+                                    fcmKeyInput = ""
+                                    fcmKeyStatus = "تم حفظ مفتاح الإرسال ✅"
+                                }
+                                .addOnFailureListener {
+                                    savingFcmKey = false
+                                    fcmKeyStatus = "فشل الحفظ. تحقق من الاتصال وقواعد Firestore."
+                                }
+                        }
+                    }
+                ) {
+                    Text(if (savingFcmKey) "جارٍ الحفظ…" else "حفظ مفتاح الإرسال")
+                }
+                fcmKeyStatus?.let {
                     Text(it, style = MaterialTheme.typography.bodyMedium)
                 }
             }
