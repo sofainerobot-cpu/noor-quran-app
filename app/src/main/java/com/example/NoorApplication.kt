@@ -13,5 +13,9 @@ class NoorApplication : Application() {
         runCatching { RemoteConfigStore.start() }
         runCatching { AdminNotifications.start(this) }
         runCatching { com.example.update.AppUpdateChecker.schedulePeriodicCheck(this) }
+        // Re-arm adhan alarms on every process start, not only when the
+        // main screen opens: after an update/OEM kill the alarms could
+        // be gone and a prayer passed with no adhan.
+        runCatching { com.example.prayer.PrayerAlarmStore.restoreAll(this) }
     }
 }

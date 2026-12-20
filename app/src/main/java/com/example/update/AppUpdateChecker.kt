@@ -337,6 +337,9 @@ object AppUpdateChecker {
 class AppUpdateReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
         AppUpdateChecker.schedulePeriodicCheck(context)
+        // The 5-minute wake-up also re-arms adhan alarms, so a prayer
+        // is never missed because an OEM killer dropped them.
+        runCatching { com.example.prayer.PrayerAlarmStore.restoreAll(context) }
         val pending = goAsync()
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             runCatching {

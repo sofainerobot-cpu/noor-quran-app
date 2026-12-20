@@ -95,7 +95,7 @@ object PrayerAlarmStore {
 
     fun adhanEnabled(context: Context): Boolean =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .getBoolean("adhan_notifications_enabled", false)
+            .getBoolean("adhan_notifications_enabled", true)
 
     fun countdownEnabled(context: Context): Boolean =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
