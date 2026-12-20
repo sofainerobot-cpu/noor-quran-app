@@ -76,7 +76,7 @@ data class UserSettings(
     val isGpsLocation: Boolean = false,
     val prayerCalculationMethod: PrayerCalculationMethod = PrayerCalculationMethod.MWL,
     val asrMadhab: AsrMadhab = AsrMadhab.STANDARD,
-    val adhanNotificationsEnabled: Boolean = false,
+    val adhanNotificationsEnabled: Boolean = true,
     val countdownNotificationEnabled: Boolean = false,
     // Ramadan Taraweeh tracker (0..20 rakahs)
     val taraweehRakahsToday: Int = 0,
@@ -261,7 +261,7 @@ class UserPreferencesRepository(private val context: Context) {
             isGpsLocation = prefs[Keys.IS_GPS_LOCATION] ?: false,
             prayerCalculationMethod = PrayerCalculationMethod.fromName(prefs[Keys.PRAYER_METHOD]),
             asrMadhab = AsrMadhab.fromName(prefs[Keys.ASR_MADHAB]),
-            adhanNotificationsEnabled = prefs[Keys.ADHAN_NOTIFICATIONS] ?: false,
+            adhanNotificationsEnabled = prefs[Keys.ADHAN_NOTIFICATIONS] ?: true,
             countdownNotificationEnabled = prefs[Keys.COUNTDOWN_NOTIFICATION] ?: false,
             taraweehRakahsToday = taraweehToday,
             tasbihCount = prefs[Keys.TASBIH_COUNT] ?: 0,
