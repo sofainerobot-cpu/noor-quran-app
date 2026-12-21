@@ -147,7 +147,7 @@ class UserPreferencesRepository(private val context: Context) {
         val IS_GPS_LOCATION = booleanPreferencesKey("is_gps_location")
         val PRAYER_METHOD = stringPreferencesKey("prayer_calculation_method")
         val ASR_MADHAB = stringPreferencesKey("asr_madhab")
-        val ADHAN_NOTIFICATIONS = booleanPreferencesKey("adhan_notifications")
+        val ADHAN_NOTIFICATIONS = booleanPreferencesKey("adhan_notifications_v2")
         val COUNTDOWN_NOTIFICATION = booleanPreferencesKey("countdown_notification")
 
         val TARAWEEH_RAKAHS = intPreferencesKey("taraweeh_rakahs")
